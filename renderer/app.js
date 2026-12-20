@@ -1,0 +1,1293 @@
+/* Aion2 Craft Market - renderer */
+'use strict';
+
+const state = {
+  store: null,
+  servers: [],
+  rootId: null,
+  selectedId: null,
+  expanded: new Set(),   // tree paths of expanded ingredient nodes
+  market: new Map(),
+
+  tab: 'cats',
+  categories: [],
+
+  group: null,
+  cat2: null,
+  listLimit: 200
+};
+
+let METHOD_TYPES,SOURCE_TYPES,WHERE_TR,WHERE_LONG,SOURCE_LABELS_TR;
+const MAX_DEPTH=8;
+function refreshLabels(){
+METHOD_TYPES = {
+  craft: 'Craft',
+  convert: uiText("Dönüşüm"),
+  npc: uiText("NPC'den satın al"),
+  other: uiText("Diğer")
+};
+SOURCE_TYPES = {
+  drop: 'Drop', npc: 'NPC', gather: uiText("Toplama"), quest: uiText("Görev"), chest: uiText("Sandık"), craft: 'Craft', other: uiText("Diğer")
+};
+
+// Market taxes are fixed in the game: server market 10%, World Market 20%.
+
+WHERE_TR = { server: 'Server', world: 'World', npc: 'NPC', gather: uiText("Toplama") };
+WHERE_LONG = { server: 'Server market', world: 'World Market', npc: 'NPC', gather: uiText("Topla (bedava)") };
+SOURCE_LABELS_TR = { 'Crafting': 'Craft', 'Gathering': uiText("Toplama"), 'Merchant NPC': uiText("NPC tüccar"), 'Monster Drop': 'Drop', 'Drop': 'Drop', 'Quest': uiText("Görev"), 'Quest Reward': uiText("Görev ödülü"), 'Chest': uiText("Sandık"), 'Reward Chest': uiText("Sandık"), 'Conversion': uiText("Dönüşüm"), 'Looted from monsters': uiText("Canavar drop"), 'Trade Shop': uiText("Takas dükkanı"), 'Substance Morph': uiText("Dönüşüm"), 'Sanctuary': uiText("Sığınak"), 'Expedition': uiText("Sefer"), 'Field event': uiText("Alan etkinliği"), 'Achievements': uiText("Başarım"), 'Hidden Cube': uiText("Gizli küp"), 'Daeva Pass': 'Daeva Pass', 'Growth Support': uiText("Gelişim desteği") };
+}
+refreshLabels();
+const srcLabel = (s) => (s.label && (SOURCE_LABELS_TR[s.label] || s.label)) || SOURCE_TYPES[s.type] || s.type;
+
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'dataset') Object.assign(el.dataset, v);
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+const fmt = (n) => (n == null || !isFinite(n)) ? '—' : Math.round(n).toLocaleString(uiText("tr-TR"));
+const errText = (e) => uiError(String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': /, '').replace(/^(TypeError|Error): /, ''));
+const uid = () => Math.random().toString(36).slice(2, 10);
+function toast(msg,warning=false) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('notice',warning); t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), warning?6500:2600);
+}
+function item(id) {
+  return state.store.items[String(id)] || { id, name: `#${id}`, image: '', grade: '', category: '' };
+}
+function iconEl(it, cls = '') {
+  const img = h('img', { class: `icon ${cls} bgrade-${it.grade || 'none'}`, alt: '', draggable: 'false' });
+  if (it.image && /^https:\/\//.test(it.image)) img.src = it.image;
+  return img;
+}
+function serverKey() { const s = state.store.settings; return `${s.region}-${s.serverId}`; }
+function useQuest() { return state.store.settings.priceSource === 'questlog'; }
+
+function savedMarket() {
+  return useQuest() ? state.store.questPrices?.[serverKey()] : null;
+}
+function sourceKey(){return serverKey() + ':' + state.store.settings.priceSource}
+function resetMarket(){
+  state.market.clear();
+  profitState.rows=null; profitState.at=null; profitState.open.clear();
+  loadSavedPrices();
+}
+async function loadQuest(){
+  try { await ensureFreshPrices(); }
+  catch(e) { toast(uiText("Fiyatlar güncellenemedi. ")+(savedMarket()?uiText("Son kayıt gösteriliyor. "):'')+errText(e)); }
+  renderTree(); renderDetail(); updatePriceStamp(); refreshList();
+}
+function recipesOf(id) { return state.store.recipes[String(id)] || []; }
+function sourcesOf(id) { return state.store.sources[String(id)] || []; }
+function manualPrice(id) {
+  const m = state.store.manualPrices[serverKey()] || {};
+  const v = m[String(id)];
+  return v == null || v === '' ? null : Number(v);
+}
+function marketPrice(id) {
+  const r = state.market.get(String(id));
+  return r && r.ok && r.price != null ? r.price : null;
+}
+
+function serverPrice(id) {
+  const m = manualPrice(id);
+  if (m != null) return m;
+  return useQuest() ? marketPrice(id) : null;
+}
+function listingsOf(id) {
+  const mk = state.market.get(String(id));
+  return mk && mk.ok && mk.listings != null ? mk.listings : null;
+}
+
+function manualWorldPrice(id) {
+  const m = (state.store.manualWorldPrices || {})[serverKey()] || {};
+  const v = m[String(id)];
+  return v == null || v === '' ? null : Number(v);
+}
+function marketWorldPrice(id) {
+  const r = state.market.get(String(id));
+  return r && r.ok && r.worldPrice != null ? r.worldPrice : null;
+}
+function worldPrice(id) {
+  const m = manualWorldPrice(id);
+  if (m != null) return m;
+  return useQuest() ? marketWorldPrice(id) : null;
+}
+async function saveWorldPrice(id, v) {
+  const key = serverKey();
+  const all = { ...(state.store.manualWorldPrices || {}) };
+  const m = { ...(all[key] || {}) };
+  if (v === '' || v == null) delete m[String(id)]; else m[String(id)] = Number(v);
+  all[key] = m;
+  await patch({ manualWorldPrices: all });
+}
+// Buying: cheapest of server and World Market
+function priceOf(id) {
+  const a = serverPrice(id), b = worldPrice(id);
+  if (a == null) return b;
+  return b == null ? a : Math.min(a, b);
+}
+function buyWhere(id) {
+  const a = serverPrice(id), b = worldPrice(id);
+  if (a == null && b == null) return null;
+  if (a == null) return 'world';
+  if (b == null) return 'server';
+  return b < a ? 'world' : 'server';
+}
+function bestSell(id) {
+  return CostEngine.saleOptions(serverPrice(id), worldPrice(id)).best;
+}
+async function patch(p) { state.store = await window.api.patchStore(p); }
+
+// ---------- servers ----------
+function renderServerSelect() {
+  const sel = $('#serverSelect');
+  sel.replaceChildren();
+  const groups = { 1: 'Elyos', 2: 'Asmodian' };
+  for (const race of [1, 2]) {
+    const og = h('optgroup', { label: groups[race] });
+    for (const s of state.servers.filter(x => Number(x.raceId) === race)) {
+      og.append(h('option', { value: s.serverId, text: s.serverName }));
+    }
+    sel.append(og);
+  }
+  sel.value = String(state.store.settings.serverId);
+  $('#regionSelect').value = state.store.settings.region;
+
+}
+
+async function onServerChange(e) {
+  const region = $('#regionSelect').value;
+  let serverId = Number($('#serverSelect').value);
+  if (e && e.target && e.target.id === 'regionSelect') {
+    state.servers = await window.api.listServers(region).catch(() => []);
+    if (!state.servers.some(x => Number(x.serverId) === serverId)) serverId = Number(state.servers[0]?.serverId || 0);
+  }
+  await patch({ settings: { region, serverId } });
+  resetMarket();
+  renderAll(); refreshList();
+  if (useQuest()) loadQuest();
+}
+
+// ---------- search ----------
+let searchTimer = null;
+function onSearchInput() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.listLimit = 200; doSearch(); }, 250);
+}
+function isMaterial(it) {
+  if (it.cat1 && it.cat1 !== 'Misc_001') return false;
+  const label = state.categories.find(c=>c.id==='Misc_001')?.child?.find(c=>c.id==='CraftResource')?.name;
+  if (it.category && (it.category==='Crafting Material' || it.category===label)) return true;
+  // Offline seed and localized dictionaries without the official category metadata.
+  return /^(6105[137]|6107[1-4]|6305[1-57]|6307[1-4]|65059|6605[13])/.test(String(it.id));
+}
+function isTracked(it) {
+  if(isMaterial(it)) return true;
+  if(it.cat1) return it.cat1==='Usable_001';
+  // Only known consumption families for offline seed entries without category metadata.
+  return /^(510[1678]|511[03]|5135|5301|5310)/.test(String(it.id));
+}
+function materialIds(){
+  const ids=new Set();
+  const visit=id=>{
+    for(const recipe of recipesOf(id)) for(const g of recipe.ingredients||[]){
+      const key=String(g.itemId);
+      if(!ids.has(key)){ids.add(key);visit(key);}
+    }
+  };
+  for(const id of Object.keys(state.store.recipes)) if(isTracked(item(id)))visit(id);
+  return ids;
+}
+function passFilters(it) {
+  if ($('#fCraft').checked && !recipesOf(it.id).length) return false;
+  if ($('#fTrade').checked && it.tradable === false) return false;
+  return true;
+}
+function itemRow(it) {
+  const craft = recipesOf(it.id).length;
+  const mp = priceOf(it.id);
+  return h('li', { onclick: () => openItem(it.id), class: String(it.id) === String(state.rootId) ? 'active' : '' },
+    iconEl(it, 'sm'),
+    h('div', { class: 'li-main' }, h('div', { class: `grade-${it.grade}`, text: it.name }),
+      h('div', { class: 'meta', text: [it.category, it.tradable === false ? uiText("takas edilemez") : ''].filter(Boolean).join(' · ') })),
+    h('div', { class: 'li-side' }, craft ? h('span', { class: 'mini-tag', title: `${craft}${uiText(" yapım yöntemi")}`, text: 'Craft' }) : null,
+      mp != null ? h('span', { class: 'meta', text: fmt(mp) }) : null));
+}
+function renderList(items, title, total) {
+  const list = $('#searchResults');
+  $('#resultsTitle').textContent = title;
+  const filtered = items.filter(passFilters);
+  if (!filtered.length) { list.replaceChildren(h('li', { class: 'empty', text: uiText("Sonuç yok.") })); return; }
+  const shown = filtered.slice(0, state.listLimit);
+  const rows = shown.map(itemRow);
+  if (filtered.length > shown.length) rows.push(h('li', { class: 'more', text: `+${filtered.length - shown.length}${uiText(" item daha göster")}`, onclick: () => { state.listLimit += 300; refreshList(); } }));
+  list.replaceChildren(...rows);
+  $('#resultsTitle').textContent = `${title} (${(total ?? filtered.length).toLocaleString(uiText("tr-TR"))})`;
+}
+function sortItems(arr) {
+  return arr.sort((a, b) => (recipesOf(b.id).length ? 1 : 0) - (recipesOf(a.id).length ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
+}
+function doSearch(){ refreshList(); }
+function inTab(it) {
+  return isTracked(it) && (state.tab!=='craft'||recipesOf(it.id).length>0);
+}
+function refreshList() {
+  const query=$('#searchInput').value.trim().toLowerCase();
+  const items=Object.values(state.store.items).filter(it=>inTab(it)
+    && (!state.group || (state.group==='materials')===isMaterial(it))
+    && (!state.cat2 || it.category===state.cat2)
+    && (!query || String(it.name||'').toLowerCase().includes(query)));
+  const title=state.group==='materials'?uiText("Üretim Malzemeleri"):state.group==='consumables'?uiText("Tüketim"):uiText("Tüketim ve malzemeler");
+  renderList(sortItems(items),state.cat2||title);
+}
+function renderCatTree(){
+  const box=$('#catTree');
+  box.hidden=state.tab==='search';
+  if(box.hidden)return;
+  const counts=new Map();
+  let total=0,materials=0;
+  for(const it of Object.values(state.store.items)){
+    if(!inTab(it)||!passFilters(it))continue;
+    if(isMaterial(it)){materials++;continue;}
+    total++;
+    if(it.category)counts.set(it.category,(counts.get(it.category)||0)+1);
+  }
+  const children=state.categories.find(c=>c.id==='Usable_001')?.child||[];
+  const names=new Set([...children.map(ch=>ch.name),...counts.keys()]);
+  function row(name,count,group='consumables'){
+    const active=state.group===group && state.cat2===name;
+    const material=group==='materials';
+    return h('div',{class:'cat'+(name?' sub':'')+(active?' on':''),onclick:()=>{
+      state.group=active?null:group;state.cat2=active?null:name;state.listLimit=200;renderCatTree();refreshList();
+    }},name?null:h('span',{class:'cat-ic',text:material?'⛏':'🧪'}),
+      h('span',{class:'grow',text:name||(material?uiText("Üretim Malzemeleri"):uiText("Tüketim"))}),
+      h('span',{class:'cnt',text:count.toLocaleString(uiText("tr-TR"))}));
+  }
+  box.replaceChildren(row(null,materials,'materials'),row(null,total),...[...names].filter(n=>counts.has(n)).map(n=>row(n,counts.get(n))));
+}
+function setTab(tab){
+  state.tab=tab;state.group=null;state.cat2=null;state.listLimit=200;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  $('#searchInput').placeholder=uiText("Ürün veya malzeme ara");
+  renderCatTree();refreshList();
+}
+// ---------- tree ----------
+function openItem(id) {
+  state.rootId = String(id);
+  state.selectedId = String(id);
+  state.expanded = new Set();
+  renderAll();
+  $('#canvasWrap').scrollTo({ left: 0, top: 0 });
+  if (useQuest()) loadQuest();
+}
+
+function priceRows(id, cost) {
+  const rows = [];
+  const man = manualPrice(id);
+  const mk = state.market.get(String(id));
+  let marketText = '—', marketCls = 'none';
+  if (man != null) { marketText = `${fmt(man)}${uiText(" (elle)")}`; marketCls = ''; }
+  else if (!useQuest()) { marketText = uiText("fiyat gir"); }
+  else if (useQuest() && savedMarket() && !mk?.price) {marketText=uiText("ilan yok");}
+  else if (!mk) { marketText = uiText("yükleniyor…"); }
+  else if (mk.ok && mk.price != null) { marketText = `${fmt(mk.price)}${mk.listings != null ? ` · ${mk.listings}${uiText(" ilan")}` : ''}`; marketCls = ''; }
+  else { marketText = mk.error || uiText("markette yok"); }
+  const w = worldPrice(id), n = npcPrice(id);
+  const cheapest = buySource(id);
+  const pick = (k) => cheapest === k ? 'cheap' : '';
+  rows.push(h('span', { class: `k ${pick('server')}`, text: 'Server market' }), h('span', { class: `v ${marketCls} ${pick('server')}`, text: marketText }));
+  rows.push(h('span', { class: `k ${pick('world')}`, text: 'World Market' }), h('span', { class: `v ${w == null ? 'none' : ''} ${pick('world')}`, text: w == null ? '—' : `${fmt(w)}${manualWorldPrice(id) != null ? uiText(" (elle)") : ''}` }));
+  if (n != null) rows.push(h('span', { class: `k ${pick('npc')}`, text: 'NPC' }), h('span', { class: `v ${pick('npc')}`, text: fmt(n) }));
+  if (cheapest && cheapest !== 'gather') rows.push(h('span', { class: 'k', text: uiText("En ucuz") }), h('span', { class: 'v good', text: `${WHERE_TR[cheapest]} · ${fmt(buyPrice(id))}` }));
+  if (cost && cost.craft != null) {
+    rows.push(h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: `v ${cost.via === 'craft' ? 'good' : ''}`, text: fmt(cost.craft) }));
+  }
+  if (cost && cost.best != null && recipesOf(id).length) {
+    rows.push(h('span', { class: 'k', text: uiText("En ucuz yol") }), h('span', { class: 'v good', text: cost.via === 'buy' ? uiText("Satın al") : uiText("Üret") }));
+  }
+  return h('div', { class: 'card-prices' }, rows);
+}
+
+function sourceChips(id) {
+  const chips = sourcesOf(id).slice(0, 4).map(s => h('span', { class: `chip ${s.type}`, title: `${srcLabel(s)}: ${s.text}`, text: `${srcLabel(s)}: ${s.text}` }));
+  if (recipesOf(id).length && !sourcesOf(id).some(s => s.type === 'craft')) chips.unshift(h('span', { class: 'chip craft', text: `Craft · ${recipesOf(id).length}${uiText(" yöntem")}` }));
+  if (sourcesOf(id).length > 4) chips.push(h('span', { class: 'chip', text: `+${sourcesOf(id).length - 4}` }));
+  return chips.length ? h('div', { class: 'sources' }, chips) : null;
+}
+
+let edges = [];
+function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
+  id = String(id);
+  const it = item(id);
+  const cost = engine.itemCost(id);
+  const recipes = recipesOf(id);
+  const pathKey = [...path, id].join('>');
+  const cycle = path.includes(id);
+  const expanded = isRoot || state.expanded.has(pathKey);
+  const card = h('div', {
+    class: `card ${isRoot ? 'root' : ''} ${state.selectedId === id ? 'selected' : ''} bgrade-${it.grade || 'none'}`,
+    onclick: (e) => { e.stopPropagation(); state.selectedId = id; renderTree(); renderDetail(); },
+    ondblclick: (e) => { e.stopPropagation(); openItem(id); },
+    title: uiText("Tıkla: detay · Çift tıkla: bu itemi kök yap")
+  },
+    h('div', { class: 'card-head' }, iconEl(it), h('div', {},
+      h('div', { class: `card-name grade-${it.grade}`, text: it.name }),
+      h('div', { class: 'card-sub', text: [it.category, qtyLabel].filter(Boolean).join(' · ') }))),
+    priceRows(id, cost),
+    cycle ? h('div', { class: 'cycle-note', text: uiText("↻ Döngü: bu item zaten üst dalda var") }) : null
+  );
+  if (!isRoot && recipes.length && !cycle && depth < MAX_DEPTH) {
+    card.append(h('button', {
+      class: 'expand-btn', title: expanded ? uiText("Kapat") : uiText("Yapım yöntemlerini göster"), text: expanded ? '−' : '+',
+      onclick: (e) => { e.stopPropagation(); expanded ? state.expanded.delete(pathKey) : state.expanded.add(pathKey); renderTree(); }
+    }));
+  }
+  const branch = h('div', { class: 'branch' }, h('div', { class: 'node' }, card));
+  if (expanded && !cycle && depth < MAX_DEPTH) {
+    const kids = h('div', { class: 'children' });
+    for (const r of recipes) {
+      const rc = cost.recipes[r.id];
+      const best = cost.bestRecipeId === r.id && cost.via === 'craft';
+      const mBranch = methodBranch(id, r, rc, best, [...path, id], depth, engine);
+      kids.append(mBranch.el);
+      edges.push({ from: card, to: mBranch.card, best, label: '' });
+    }
+    if (isRoot) {
+      const add = h('button', { class: 'add-method', text: uiText("+ Yöntem ekle"), onclick: (e) => { e.stopPropagation(); openMethodEditor(id); } });
+      kids.append(h('div', { class: 'branch' }, add));
+      edges.push({ from: card, to: add, dashed: true });
+    }
+    if (kids.childElementCount) branch.append(kids);
+  }
+  return { el: branch, card };
+}
+
+function methodBranch(itemId, r, rc, best, path, depth, engine) {
+  const type = r.type || 'craft';
+  const card = h('div', {
+    class: `card method ${best ? 'best' : ''}`,
+    onclick: (e) => { e.stopPropagation(); openMethodEditor(itemId, r.id); },
+    title: uiText("Düzenlemek için tıkla")
+  },
+    h('div', {}, h('span', { class: `tag ${type}`, text: METHOD_TYPES[type] || type }), h('span', { text: r.name || '' })),
+    h('div', { class: 'card-prices' },
+      h('span', { class: 'k', text: uiText("Çıktı") }), h('span', { class: 'v', text: `×${r.outputQty || 1}` }),
+      Number(r.fee) ? [h('span', { class: 'k', text: type === 'npc' ? uiText("NPC fiyatı") : uiText("Ücret") }), h('span', { class: 'v', text: fmt(Number(r.fee)) })] : null,
+      h('span', { class: 'k', text: uiText("Toplam") }), h('span', { class: `v ${rc?.total != null ? '' : 'none'}`, text: rc?.total != null ? fmt(rc.total) : `${uiText("eksik fiyat (")}${rc?.missing.length || 0})` }),
+      h('span', { class: 'k', text: uiText("Adet başı") }), h('span', { class: `v ${best ? 'good' : ''}`, text: fmt(rc?.perUnit) })
+    ),
+    best ? h('div', { class: 'best-flag', text: uiText("★ En ucuz yöntem") }) : null
+  );
+  const el = h('div', { class: 'branch' }, h('div', { class: 'node' }, card));
+  const ings = r.ingredients || [];
+  if (ings.length) {
+    const kids = h('div', { class: 'children' });
+    for (const ing of ings) {
+      const b = itemBranch(ing.itemId, path, depth + 1, engine, false, `×${ing.qty}`);
+      kids.append(b.el);
+      edges.push({ from: card, to: b.card, best, label: `×${ing.qty}` });
+    }
+    el.append(kids);
+  }
+  return { el, card };
+}
+
+function renderTree() {
+  const tree = $('#tree');
+  const hasRoot = !!state.rootId;
+  $('#emptyState').style.display = hasRoot ? 'none' : '';
+  edges = [];
+  tree.replaceChildren();
+  if (!hasRoot) { $('#edges').replaceChildren(); return; }
+  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf });
+  tree.append(itemBranch(state.rootId, [], 0, engine, true).el);
+  requestAnimationFrame(drawEdges);
+}
+
+function drawEdges() {
+  const svg = $('#edges');
+  const canvas = $('#canvas');
+  const base = canvas.getBoundingClientRect();
+  svg.setAttribute('width', canvas.scrollWidth);
+  svg.setAttribute('height', canvas.scrollHeight);
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const defs = mk('defs', {});
+  for (const [id, color] of [['arrow', '#4a5a80'], ['arrowBest', '#3ecf8e']]) {
+    const m = mk('marker', { id, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' });
+    m.append(mk('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: color, stroke: 'none' }));
+    defs.append(m);
+  }
+  const nodes = [defs];
+  for (const e of edges) {
+    const a = e.from.getBoundingClientRect(), b = e.to.getBoundingClientRect();
+    const x1 = a.right - base.left + 13, y1 = a.top + a.height / 2 - base.top;
+    const x2 = b.left - base.left - 2, y2 = b.top + b.height / 2 - base.top;
+    const dx = Math.max(30, (x2 - x1) / 2);
+    const p = mk('path', { d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`, class: e.best ? 'best' : '', 'marker-end': `url(#${e.best ? 'arrowBest' : 'arrow'})` });
+    if (e.dashed) p.setAttribute('stroke-dasharray', '5 5');
+    nodes.push(p);
+    if (e.label) {
+      const lx = x2 - 34, ly = y2 - 6;
+      nodes.push(mk('rect', { x: lx - 3, y: ly - 11, width: 30, height: 15, rx: 4, class: 'edge-label-bg' }));
+      const t = mk('text', { x: lx, y: ly, class: e.best ? 'best' : '' }); t.textContent = e.label; nodes.push(t);
+    }
+  }
+  svg.replaceChildren(...nodes);
+}
+
+// ---------- detail panel ----------
+function renderDetail() {
+  const panel = $('#detail');
+  const id = state.selectedId;
+  if (!id) { panel.replaceChildren(); return; }
+  const it = item(id);
+  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf });
+  const cost = engine.itemCost(id);
+  const mk = state.market.get(String(id));
+  const man = manualPrice(id);
+
+  const manualInput = h('input', { type: 'number', min: '0', step: '1', placeholder: uiText("örn. 10495"), value: man ?? '', class: 'grow' });
+  const saveManual = async () => {
+    const key = serverKey();
+    const all = { ...state.store.manualPrices };
+    const m = { ...(all[key] || {}) };
+    const v = manualInput.value.trim();
+    if (v === '') delete m[id]; else m[id] = Number(v);
+    all[key] = m;
+    await patch({ manualPrices: all });
+    renderTree(); renderDetail();
+  };
+  manualInput.addEventListener('change', saveManual);
+  const wMan = manualWorldPrice(id);
+  const worldIn = h('input', { type: 'number', min: '0', step: '1', placeholder: uiText("World Market fiyatı"), value: wMan ?? '', class: 'grow' });
+  const saveWorld = async () => { await saveWorldPrice(id, worldIn.value.trim()); renderTree(); renderDetail(); };
+  worldIn.addEventListener('change', saveWorld);
+
+  const srv = state.servers.find(s => String(s.serverId) === String(state.store.settings.serverId));
+  panel.replaceChildren(h('div', {},
+    h('div', { class: 'head' }, iconEl(it, 'lg'), h('div', {},
+      h('div', { class: `name grade-${it.grade}`, text: it.name }),
+      h('div', { class: 'muted', text: [it.grade, it.category, `ID ${id}`].filter(Boolean).join(' · ') }),
+      it.tradable === false ? h('div', { class: 'small', style: 'color:var(--warn)', text: uiText("Takas edilemez") }) : null)),
+    it.description ? h('div', { class: 'desc', text: it.description }) : null,
+
+    h('h3', { text: `${uiText("Fiyat · ")}${state.store.settings.region} ${srv ? srv.serverName : ''}` }),
+    h('div', { class: 'box kv' },
+      h('span', { class: 'k', text: 'Local · '+localSource() }),
+      h('span', { class: 'v', text: !useQuest() ? uiText("kapalı") : mk ? (mk.ok && mk.price != null ? fmt(mk.price) : (mk.error || uiText("yok"))) : savedMarket()?uiText("ilan yok"):uiText("yükleniyor…") }),
+      mk && mk.ok && mk.listings != null ? [h('span', { class: 'k', text: uiText("İlan sayısı") }), h('span', { class: 'v', text: String(mk.listings) })] : null,
+      mk && mk.ok && mk.avgSale28d != null ? [h('span', { class: 'k', text: uiText("28 gün ort. satış") }), h('span', { class: 'v', text: fmt(mk.avgSale28d) })] : null,
+      mk && mk.ok && mk.capturedAt ? [h('span', { class: 'k', text: uiText("Veri zamanı") }), h('span', { class: 'v small', text: new Date(mk.capturedAt).toLocaleString(uiText("tr-TR")) })] : null,
+      worldPrice(id) != null ? [h('span', { class: 'k', text: 'World Market' }), h('span', { class: 'v', text: `${fmt(worldPrice(id))}${manualWorldPrice(id) != null ? uiText(" (elle)") : ''}` })] : null,
+      useQuest() && mk?.worldAt ? [h('span',{class:'k',text:'World · '+mk.worldListings+uiText(" ilan")}),h('span',{class:'v small',text:new Date(mk.worldAt).toLocaleString(uiText("tr-TR"))})] : null,
+      bestSell(id) ? [h('span', { class: 'k', text: uiText("En iyi satış yeri") }), h('span', { class: 'v good', text: `${WHERE_TR[bestSell(id).where]} · net ${fmt(bestSell(id).net)}` })] : null,
+      h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: 'v', text: fmt(cost.craft) }),
+      h('span', { class: 'k', text: uiText("Hesapta kullanılan") }), h('span', { class: 'v good', text: cost.best == null ? '—' : `${fmt(cost.best)} (${cost.via === 'buy' ? uiText("satın al") : uiText("üret")})` })
+    ),
+    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Elle fiyat") }), manualInput, man != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { manualInput.value = ''; saveManual(); } }) : null),
+    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("World fiyatı") }), worldIn, wMan != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { worldIn.value = ''; saveWorld(); } }) : null),
+    h('div', { class: 'small muted', text: uiText("Elle fiyat bu server için market fiyatının yerine geçer. World fiyatı %20 vergiyle hesaplanır, alışta ve satışta hangisi iyiyse o kullanılır.") }),
+
+    h('h3', {}, h('span', { text: uiText("Yapım yöntemleri") }), h('button', { class: 'btn small', text: uiText("+ Ekle"), onclick: () => openMethodEditor(id) })),
+    recipesOf(id).length ? recipesOf(id).map(r => {
+      const rc = cost.recipes[r.id];
+      return h('div', { class: 'box' },
+        h('div', { class: 'row' }, h('span', { class: `tag ${r.type}`, text: METHOD_TYPES[r.type] || r.type }), h('span', { class: 'grow', text: r.name || '' }),
+          h('button', { class: 'btn small', text: uiText("Düzenle"), onclick: () => openMethodEditor(id, r.id) })),
+        (r.ingredients || []).map(ing => { const w = buySource(ing.itemId), p = buyPrice(ing.itemId); return h('div', { class: 'ing-row' }, iconEl(item(ing.itemId), 'sm'), h('span', { class: 'nm', text: item(ing.itemId).name }), h('span', { class: 'muted', text: `×${ing.qty}` }),
+          w ? h('span', { class: `chip-where where-${w}`, title: p != null ? `${uiText("adet ")}${fmt(p)}` : '', text: WHERE_TR[w] }) : null); }),
+        h('div', { class: 'small muted', text: `${uiText("Çıktı ×")}${r.outputQty || 1}${uiText(" · adet başı ")}${fmt(rc?.perUnit)}` }));
+    }) : h('div', { class: 'muted small', text: uiText("Bu item için kayıtlı yöntem yok.") }),
+
+    h('h3', {}, h('span', { text: uiText("Elde etme yolları") }), h('button', { class: 'btn small', text: uiText("+ Ekle"), onclick: () => openSourceEditor(id) })),
+    sourcesOf(id).length ? sourcesOf(id).map((s, i) => h('div', { class: 'row' },
+      h('span', { class: `chip ${s.type}`, text: srcLabel(s) }), h('span', { class: 'grow', text: s.text }),
+      h('button', { class: 'btn small danger', text: '✕', title: uiText("Sil"), onclick: async () => {
+        const all = { ...state.store.sources }; all[id] = sourcesOf(id).filter((_, j) => j !== i); await patch({ sources: all }); renderAll();
+      } }))) : h('div', { class: 'muted small', text: uiText("Henüz eklenmedi (drop, NPC, toplama, görev…).") })
+  ));
+}
+
+// ---------- modals ----------
+function closeModal() { $('#modalRoot').replaceChildren(); }
+function modal(title, body, actions) {
+  const root = h('div', { class: 'modal-backdrop', onmousedown: (e) => { if (e.target === root) closeModal(); } },
+    h('div', { class: 'modal' }, h('h2', { text: title }), body, h('div', { class: 'actions' }, actions)));
+  $('#modalRoot').replaceChildren(root);
+  const first = root.querySelector('input,select'); if (first) first.focus();
+}
+
+function itemPicker(onPick) {
+  const input = h('input', { type: 'search', placeholder: uiText("Malzeme ara…") });
+  const list = h('ul', { class: 'item-list picker-results' });
+  let t = null, seq = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const q = input.value.trim(); if (q.length < 2) { list.replaceChildren(); return; }
+      const my = ++seq;
+      try {
+        const res = await window.api.searchItems({ keyword: q, size: 25 });
+        if (my !== seq) return;
+        state.store = await window.api.getStore();
+        list.replaceChildren(...res.items.map(it => h('li', { onclick: () => { onPick(it); input.value = ''; list.replaceChildren(); } },
+          iconEl(it, 'sm'), h('span', { class: `grade-${it.grade}`, text: it.name }), h('span', { class: 'meta', text: it.category || '' }))));
+      } catch (e) { list.replaceChildren(h('li', { class: 'empty', text: `${uiText("Arama başarısız: ")}${errText(e)}` })); }
+    }, 300);
+  });
+  return h('div', {}, input, list);
+}
+
+function openMethodEditor(itemId, recipeId) {
+  const existing = recipesOf(itemId).find(r => r.id === recipeId);
+  const draft = existing ? JSON.parse(JSON.stringify(existing)) : { id: uid(), type: 'craft', name: '', outputQty: 1, fee: 0, ingredients: [] };
+  const typeSel = h('select', {}, Object.entries(METHOD_TYPES).map(([k, v]) => h('option', { value: k, text: v })));
+  typeSel.value = draft.type;
+  const nameIn = h('input', { type: 'text', value: draft.name || '', placeholder: uiText("örn. Alchemy, Uzman tarif, NPC Mirra") });
+  const outIn = h('input', { type: 'number', min: '1', value: draft.outputQty || 1 });
+  const feeIn = h('input', { type: 'number', min: '0', value: draft.fee || 0 });
+  const ingBox = h('div', { class: 'box' });
+  const renderIngs = () => {
+    ingBox.replaceChildren(...(draft.ingredients.length ? draft.ingredients.map((ing, i) => {
+      const q = h('input', { type: 'number', min: '1', value: ing.qty, style: 'width:70px' });
+      q.addEventListener('change', () => { ing.qty = Math.max(1, Number(q.value) || 1); });
+      return h('div', { class: 'ing-row' }, iconEl(item(ing.itemId), 'sm'), h('span', { class: 'nm', text: item(ing.itemId).name }), h('span', { class: 'muted', text: '×' }), q,
+        h('button', { class: 'btn small danger', text: '✕', onclick: () => { draft.ingredients.splice(i, 1); renderIngs(); } }));
+    }) : [h('div', { class: 'muted small', text: uiText("Malzeme yok. Aşağıdan ara ve ekle.") })]));
+  };
+  renderIngs();
+  const picker = itemPicker((it) => {
+    if (String(it.id) === String(itemId)) { toast(uiText("Item kendi malzemesi olamaz")); return; }
+    const ex = draft.ingredients.find(x => String(x.itemId) === String(it.id));
+    if (ex) ex.qty += 1; else draft.ingredients.push({ itemId: String(it.id), qty: 1 });
+    renderIngs();
+  });
+
+  const save = async () => {
+    draft.type = typeSel.value; draft.name = nameIn.value.trim();
+    draft.outputQty = Math.max(1, Number(outIn.value) || 1); draft.fee = Math.max(0, Number(feeIn.value) || 0);
+    const all = { ...state.store.recipes };
+    const list = [...recipesOf(itemId)];
+    const idx = list.findIndex(r => r.id === draft.id);
+    if (idx >= 0) list[idx] = draft; else list.push(draft);
+    all[String(itemId)] = list;
+    await patch({ recipes: all });
+    closeModal(); renderAll(); if (useQuest()) loadQuest();
+  };
+  const del = async () => {
+    const all = { ...state.store.recipes };
+    all[String(itemId)] = recipesOf(itemId).filter(r => r.id !== draft.id);
+    if (!all[String(itemId)].length) delete all[String(itemId)];
+    await patch({ recipes: all });
+    closeModal(); renderAll();
+  };
+  modal(`${existing ? uiText("Yöntemi düzenle") : uiText("Yöntem ekle")} · ${item(itemId).name}`,
+    h('div', {},
+      h('div', { class: 'row' },
+        h('label', { class: 'field grow' }, h('span', { text: uiText("Tür") }), typeSel),
+        h('label', { class: 'field grow' }, h('span', { text: uiText("Çıktı adedi") }), outIn),
+        h('label', { class: 'field grow' }, h('span', { text: uiText("Ücret / NPC fiyatı (kinah)") }), feeIn)),
+      h('label', { class: 'field' }, h('span', { text: uiText("Açıklama (isteğe bağlı)") }), nameIn),
+      h('div', { class: 'field' }, h('span', { text: uiText("Malzemeler") }), ingBox, picker)
+    ),
+    [existing ? h('button', { class: 'btn danger', text: uiText("Sil"), onclick: del }) : null,
+     h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }),
+     h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: save })]);
+}
+
+function openSourceEditor(itemId) {
+  const typeSel = h('select', {}, Object.entries(SOURCE_TYPES).map(([k, v]) => h('option', { value: k, text: v })));
+  const textIn = h('input', { type: 'text', placeholder: uiText("örn. Kahrun Kalesi bossu, NPC Mirra (Sanctum), Altgard Odunu") });
+  const save = async () => {
+    const text = textIn.value.trim(); if (!text) { toast(uiText("Bir açıklama yaz")); return; }
+    const all = { ...state.store.sources };
+    all[String(itemId)] = [...sourcesOf(itemId), { type: typeSel.value, text }];
+    await patch({ sources: all });
+    closeModal(); renderAll();
+  };
+  textIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+  modal(`${uiText("Elde etme yolu ekle · ")}${item(itemId).name}`,
+    h('div', {}, h('label', { class: 'field' }, h('span', { text: uiText("Tür") }), typeSel), h('label', { class: 'field' }, h('span', { text: uiText("Nereden") }), textIn)),
+    [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Ekle"), onclick: save })]);
+}
+
+function openSettings() {
+  const s = state.store.settings;
+  const loc = h('select', {}, [['en-US', 'English'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['pt-BR', 'Português'], ['ja-JP', '日本語'], ['ko-KR', '한국어']].map(([v, t]) => h('option', { value: v, text: t })));
+  loc.value = s.locale;
+  const src = h('select', {}, h('option',{value:'questlog',text:uiText("Elle giriş + çevrimiçi fiyatlar")}), h('option', { value: 'manual', text: uiText("Sadece elle giriş") }));
+  src.value = s.priceSource;
+
+  const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
+  modal(uiText("Ayarlar"), h('div', {},
+    h('label', { class: 'field' }, h('span', { text: uiText("Item dili (resmi Aion 2 sözlüğü)") }), loc),
+    h('label', { class: 'field' }, h('span', { text: uiText("Fiyat kaynağı") }), src),
+
+    h('label', { class: 'field' }, h('span', { text: uiText("Fiyat önbelleği (dakika)") }), cache),
+    h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
+      h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(isTracked).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>isTracked(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
+    h('div', { class: 'small muted', text: uiText("Üst çubuktan Local kaynağını seçebilirsin. World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
+  ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
+    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10) } });
+
+    resetMarket(); closeModal(); renderAll();
+    if (useQuest()) loadQuest();
+  } })]);
+}
+
+// ---------- canvas drag-to-pan ----------
+function enablePan() {
+  const wrap = $('#canvasWrap');
+  let sx = 0, sy = 0, sl = 0, st = 0, down = false;
+  wrap.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('.card,.add-method,button,input,select')) return;
+    down = true; sx = e.clientX; sy = e.clientY; sl = wrap.scrollLeft; st = wrap.scrollTop; wrap.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', (e) => { if (!down) return; wrap.scrollLeft = sl - (e.clientX - sx); wrap.scrollTop = st - (e.clientY - sy); });
+  window.addEventListener('mouseup', () => { down = false; wrap.classList.remove('dragging'); });
+}
+
+// ---------- bulk price refresh ----------
+function localSource(){return savedMarket()?.source==='exchange'?'Aion2.exchange':'Questlog';}
+function sourceLabel(){return localSource()==='Questlog'?'Questlog':'Aion2.exchange + Questlog';}
+async function refreshFrom(source){
+  if(!useQuest()){toast(uiText("Ayarlar bölümünden çevrimiçi fiyatları aç."));return;}
+  const btn=$(source==='exchange'?'#exchangeBtn':'#refreshPricesBtn');
+  const label=btn.textContent;
+  btn.textContent=uiText("⟳ Alınıyor…");
+  try{
+    await refreshAllPrices(source);
+    updateProfitRows();
+    renderTree();renderDetail();refreshList();updatePriceStamp();
+    if(source==='questlog')toast(uiText("Local ve World fiyatları Questlog’dan alındı. Kâr hesaplandı."));
+  }catch(e){toast(uiText("Fiyatlar güncellenemedi. ")+errText(e),true);}
+  finally{btn.textContent=label;}
+}
+
+let refreshing=null;
+function refreshAllPrices(source=savedMarket()?.source||'questlog'){
+  if(refreshing && refreshing.key===sourceKey())return refreshing.promise;
+  const controls=['#languageBtn','#refreshPricesBtn','#exchangeBtn','#regionSelect','#serverSelect','#settingsBtn'].map($);
+  controls.forEach(c=>c.disabled=true);
+  const request={key:sourceKey()};
+  refreshing=request;
+  request.promise=downloadPrices(source).finally(()=>{
+    if(refreshing===request){refreshing=null;controls.forEach(c=>c.disabled=false);}
+  });
+  return request.promise;
+}
+async function downloadPrices(sourceName) {
+  const source=sourceKey();
+  const r = await window.api.questMarkets(sourceName);
+
+  if (!r.ok) throw new Error(r.error);
+  const latest = await window.api.getStore();
+  if(source!==sourceKey()) throw Error(uiText("Sunucu değişti"));
+  state.store = latest;
+  resetMarket();
+  if(sourceName==='exchange')toast(uiText("World Market fiyatları Aion2.exchange’den alınamadı. World fiyatları Questlog’dan, Local fiyatları Aion2.exchange’den alındı."),true);
+  return r;
+}
+function loadSavedPrices() {
+  const saved = savedMarket();
+  if (!saved || !useQuest()) return null;
+  const materials=materialIds();
+  for (const [id,v] of Object.entries(saved.prices || {})) {
+    if(materials.has(id)||isTracked(item(id))) state.market.set(id,v);
+  }
+  return saved.at;
+}
+
+// ---------- profit calculator ----------
+
+const profitState = { running: false, rows: null, at: null, hideMissing: true, sort: 'profit', open: new Set() };
+
+function isGatherable(id) { return sourcesOf(id).some(x => x.type === 'gather'); }
+function npcPrice(id) {
+  const fees = recipesOf(id).filter(r => r.type === 'npc' && !(r.ingredients || []).length).map(r => Number(r.fee)).filter(n => n > 0);
+  return fees.length ? Math.min(...fees) : null;
+}
+// price used when buying a material: manual > market > NPC merchant > (optional) gathered for free
+function profitPriceOf(id) {
+  const p = priceOf(id);
+  if (p != null) return p;
+  if (state.store.settings.gatherFree && isGatherable(id)) return 0;
+  return null;
+}
+function buyPrice(id) {
+  const p = profitPriceOf(id), n = npcPrice(id);
+  if (p == null) return n;
+  return n == null ? p : Math.min(p, n);
+}
+function buySource(id) {
+  const p = profitPriceOf(id), n = npcPrice(id);
+  if (n != null && (p == null || n <= p)) return 'npc';
+  if (p == null) return null;
+  return priceOf(id) == null ? 'gather' : buyWhere(id);
+}
+function computeProfitRows() {
+  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf: profitPriceOf });
+  const rows = [];
+  for (const id of Object.keys(state.store.recipes)) {
+    if (!isTracked(item(id))) continue;
+    const crafts = recipesOf(id).filter(r => r.type !== 'npc' && (r.ingredients || []).length);
+    if (!crafts.length) continue;
+    const sp = serverPrice(id), wp = worldPrice(id);
+    const { best: bs, sNet, wNet, localExcluded } = CostEngine.saleOptions(sp,wp);
+    const sell = bs ? bs.price : null;
+    const mk = state.market.get(String(id));
+    for (const r of crafts) {
+      const out = Math.max(1, Number(r.outputQty) || 1);
+      let buyCost = Number(r.fee) || 0; const missing = []; const from = { server: 0, world: 0, npc: 0, gather: 0 };
+      for (const g of r.ingredients || []) {
+        const p = buyPrice(g.itemId);
+        if (p == null) missing.push(g.itemId); else { buyCost += p * (Number(g.qty) || 0); const w = buySource(g.itemId); if (w) from[w]++; }
+      }
+      const rc = engine.recipeCost(r);
+      const net = bs ? bs.net : null;
+      const unitBuy = missing.length ? null : buyCost / out;
+      const unitBest = rc.perUnit;
+
+      rows.push({ id, recipe: r, sell, sellWhere: bs ? bs.where : null, from,
+        sPrice: sp, sNet, wPrice: wp, wNet, localExcluded, wManual: manualWorldPrice(id) != null, listings: bs?.where==='world' ? (mk?.worldListings ?? null) : listingsOf(id), net,
+        unitBuy, missing, unitBest,
+        profit: net != null && unitBuy != null ? net - unitBuy : null,
+        profitBest: net != null && unitBest != null ? net - unitBest : null });
+    }
+  }
+  return rows;
+}
+
+function fromText(from) {
+  return Object.entries(from || {}).filter(([, n]) => n).map(([k, n]) => `${WHERE_TR[k]} ${n}`).join(' · ') || '—';
+}
+
+// Per ingredient: where to buy it (server market, World Market, NPC or gather) and what it costs
+function ingredientWhere(id) {
+  const s = serverPrice(id), w = worldPrice(id), n = npcPrice(id);
+  const where = buySource(id);
+  return { s, w, n, where, unit: buyPrice(id) };
+}
+function priceFloor(cost,world,heading=uiText("Kâr için en düşük satış")) {
+  const min=CostEngine.minimumPrices(cost);
+  if(!min)return null;
+  const blocked=world!=null && min.local>world;
+  return h('div',{class:'floor'},
+    h('small',{text:heading}),
+    h('div',{class:blocked?'limited':'',title:blocked?uiText("World fiyatı daha düşük olduğu için bu Local fiyatıyla satış zor olabilir."):uiText("%10 kesinti"),text:'Local '+fmt(min.local)+(blocked?' *':'')}),
+    h('div',{title:uiText("%20 kesinti"),text:'World '+fmt(min.world)}));
+}
+function ingredientBreakdown(r) {
+  const out = Math.max(1, Number(r.recipe.outputQty) || 1);
+  const cell = (v, on) => h('td', { class: `num ${on ? 'pick' : 'muted'}`, text: v == null ? '—' : fmt(v) });
+  const rows = (r.recipe.ingredients || []).map(g => {
+    const it = item(g.itemId), q = Number(g.qty) || 0, x = ingredientWhere(g.itemId);
+    return h('tr', {},
+      h('td', {}, h('div', { class: 'cell-item' }, iconEl(it, 'sm'), h('span', { class: `grade-${it.grade}`, text: it.name }))),
+      h('td', { class: 'num', text: `×${q}` }),
+      cell(x.s, x.where === 'server'), cell(x.w, x.where === 'world'), cell(x.n, x.where === 'npc'),
+      h('td', {}, x.where ? h('span', { class: `chip-where where-${x.where}`, text: WHERE_LONG[x.where] }) : h('span', { class: 'none', text: uiText("fiyat yok") })),
+      h('td', { class: 'num', text: x.unit == null ? '—' : fmt(x.unit * q) }));
+  });
+  return h('div', { class: 'ing-box' },
+    h('div',{class:'floor-pair'}, priceFloor(r.unitBuy,r.wPrice,uiText("Malzemeleri satın alırsan")),priceFloor(r.unitBest,r.wPrice,uiText("En ucuz üretim yoluyla"))),
+    h('table', { class: 'ing-table' },
+      h('thead', {}, h('tr', {}, h('th', { text: uiText("Malzeme") }), h('th', { text: uiText("Adet") }), h('th', { text: 'Server' }), h('th', { text: 'World' }), h('th', { text: 'NPC' }), h('th', { text: uiText("Buradan al") }), h('th', { text: uiText("Toplam") }))),
+      h('tbody', {}, rows)),
+    h('div', { class: 'row', style: 'margin-top:6px' },
+      h('span', { class: 'muted small', text: `${r.recipe.fee ? `${uiText("Ücret ")}${fmt(r.recipe.fee)} · ` : ''}${uiText("Çıktı ×")}${out}${r.unitBuy != null ? `${uiText(" · adet başı maliyet ")}${fmt(r.unitBuy)}` : ''}${r.sellWhere ? `${uiText(" · sat: ")}${WHERE_LONG[r.sellWhere]}` : ''}` }),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn small', text: uiText("Craft ağacını aç"), onclick: (e) => { e.stopPropagation(); closeModal(); openItem(r.id); } })));
+}
+
+function updateProfitRows() {
+  profitState.rows = computeProfitRows();
+  const snapshot = savedMarket();
+  profitState.at = snapshot ? Date.parse(snapshot.at) : Date.now();
+}
+
+function openProfitPanel() {
+  profitState.sort='profit';
+  if (!useQuest() || savedMarket()) updateProfitRows();
+  if (!useQuest() && !Object.keys(state.store.manualPrices[serverKey()] || {}).length && !Object.keys(state.store.manualWorldPrices[serverKey()] || {}).length) {
+    toast(uiText("Ayarlar bölümünden çevrimiçi fiyatları aç veya elle fiyat gir."));
+  }
+  const status = h('span', { class: 'muted small' });
+  const tableBox = h('div', { class: 'profit-table-wrap' });
+  const hideCb = h('input', { type: 'checkbox' }); hideCb.checked = profitState.hideMissing;
+  const gatherCb = gatherToggle(() => { if (profitState.rows) { profitState.rows = computeProfitRows(); draw(); } });
+  const worldInput = (r) => {
+    const inp = h('input', { type: 'number', min: '0', step: '1', class: `world-in ${r.wManual ? 'manual' : ''}`, placeholder: r.wPrice != null ? fmt(r.wPrice) : uiText("gir"), value: r.wManual ? r.wPrice : '' });
+    inp.addEventListener('change', async () => {
+      await saveWorldPrice(r.id, inp.value.trim());
+      const top = tableBox.scrollTop;
+      profitState.rows = computeProfitRows(); draw(); tableBox.scrollTop = top;
+    });
+    return inp;
+  };
+  const draw = () => {
+    if (!profitState.rows) { tableBox.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: uiText("Fiyatları yenile. Üretilebilir ürünler ve malzemeler kontrol edilir.") })); return; }
+    let rows = profitState.rows;
+    const onMarket = rows.filter(r => r.sell != null);
+    if (profitState.hideMissing) rows = rows.filter(r => r.sell != null && (r.profit != null || r.profitBest != null));
+    const key = profitState.sort;
+    const val = (r) => key === 'pct' ? ((r.profit ?? r.profitBest) / ((r.unitBuy ?? r.unitBest) || 1)) : key === 'best' ? r.profitBest : r.profit;
+    rows = [...rows].sort((a, b) => (val(b) ?? -Infinity) - (val(a) ?? -Infinity));
+    const money = (n, cls) => h('td', { class: `num ${cls || ''}`, text: fmt(n) });
+    const pl = (n) => h('td', { class: `num ${n == null ? 'none' : n >= 0 ? 'pos' : 'neg'}`, text: n == null ? '—' : (n >= 0 ? '+' : '') + fmt(n) });
+    const th = (t, k) => h('th', { class: k ? `sortable ${profitState.sort === k ? 'on' : ''}` : '', text: k && profitState.sort===k ? t+' ▾' : t, onclick: k ? () => { profitState.sort = k; draw(); } : null });
+    tableBox.replaceChildren(h('table', { class: 'profit' },
+      h('thead', {}, h('tr', {}, th('Item'), th(uiText("Server fiyat")), th(uiText("Server net (%10)")), th(uiText("World fiyat")), th(uiText("World net (%20)")), th(uiText("Sat")), th(uiText("İlan")), th(uiText("Malzeme maliyeti")), th(uiText("Malzemeler nereden")), th(uiText("Kâr / zarar"), 'profit'), th('%', 'pct'), th(uiText("En ucuz yolla maliyet")), th(uiText("En ucuz yolla kâr"), 'best'))),
+      h('tbody', {}, rows.slice(0, 500).flatMap(r => {
+        const it = item(r.id);
+        const pct = r.profit != null && r.unitBuy ? (r.profit / r.unitBuy) * 100 : null;
+        const rk = `${r.id}:${r.recipe.id}`;
+        const isOpen = profitState.open.has(rk);
+        const tr = h('tr', { class: isOpen ? 'open' : '', onclick: () => { if (isOpen) profitState.open.delete(rk); else profitState.open.add(rk); const top = tableBox.scrollTop; draw(); tableBox.scrollTop = top; }, title: uiText("Malzemelerin nereden alınacağını göster") },
+          h('td', {}, h('div', { class: 'cell-item' }, iconEl(it, 'sm'), h('div', {}, h('div', { class: `grade-${it.grade}`, text: it.name }), h('div', { class: 'muted small', text: r.recipe.name || '' })))),
+          money(r.sPrice), r.localExcluded ? h('td', {class:'num muted', text:'—', title:uiText("World daha ucuz. Server ilanı satış hesabına alınmadı.")}) : money(r.sNet, r.sellWhere === 'server' ? 'best-sell' : 'muted'),
+          h('td', { class: 'num', onclick: (e) => e.stopPropagation(), title: uiText("World Market fiyatını elle gir (boş bırak = sil)") }, worldInput(r)),
+          money(r.wNet, r.sellWhere === 'world' ? 'best-sell' : 'muted'),
+          h('td', { class: `num where-${r.sellWhere || ''}`, text: WHERE_TR[r.sellWhere] || '—' }), h('td', { class: 'num muted', text: r.listings ?? '—' }),
+          r.unitBuy != null ? h('td',{class:'num'},fmt(r.unitBuy),priceFloor(r.unitBuy,r.wPrice,uiText("Minimum satış"))) : h('td', { class: 'num none', text: `${r.missing.length}${uiText(" malzeme markette yok")}` }),
+          h('td', { class: 'num muted small', text: fromText(r.from) }),
+          pl(r.profit), h('td', { class: `num ${pct == null ? 'none' : pct >= 0 ? 'pos' : 'neg'}`, text: pct == null ? '—' : `${pct.toFixed(1)}%` }),
+          h('td',{class:'num'},fmt(r.unitBest),priceFloor(r.unitBest,r.wPrice,uiText("Minimum satış"))), pl(r.profitBest));
+        if (!isOpen) return tr;
+        return [tr, h('tr', { class: 'ing-detail' }, h('td', { colspan: '15' }, ingredientBreakdown(r)))];
+      }))));
+    const prof = profitState.rows.filter(r => r.profit != null && r.profit > 0).length;
+    status.textContent = `${onMarket.length}${uiText(" item markette · ")}${prof}${uiText(" tanesi kârlı · ")}${profitState.at ? new Date(profitState.at).toLocaleTimeString(uiText("tr-TR")) : ''}`;
+  };
+  const run = async () => {
+    if (profitState.running) return;
+    profitState.running = true; btn.disabled = true;
+    if (useQuest()) {
+      status.textContent = uiText("Local ve World fiyatları alınıyor…");
+      try { await refreshAllPrices(); updatePriceStamp(); }
+      catch (e) {
+        profitState.running=false; btn.disabled=false;
+        status.textContent=uiText("Fiyatlar güncellenemedi. ")+errText(e);
+        return;
+      }
+    }
+
+    updateProfitRows();
+    profitState.running = false; btn.disabled = false;
+    draw(); renderTree();
+  };
+  const btn = h('button', { class: 'btn primary', text: useQuest()?uiText("Fiyatları yenile"):uiText("Hesapla"), onclick: run });
+  hideCb.addEventListener('change', () => { profitState.hideMissing = hideCb.checked; draw(); });
+  const srv = state.servers.find(x => String(x.serverId) === String(state.store.settings.serverId));
+  modal(`${uiText("Kâr Sıralaması · ")}${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {},
+    h('div', { class: 'row' }, btn,
+      h('label', { class: 'row' }, hideCb, h('span', { class: 'muted', text: uiText("Sadece hesaplanabilenleri göster") })), gatherCb, h('span', { class: 'grow' }), status),
+    h('div', { class: 'small muted', text: uiText("Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatını tablodaki kutuya elle girebilirsin. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.") }),
+    tableBox), []);
+  document.querySelector('.modal').classList.add('wide');
+  draw();
+}
+
+// ---------- most profitable recipes ----------
+const SUGGESTION_LIMIT = 50;
+async function ensureFreshPrices() {
+  if (!useQuest()) return;
+  const saved = savedMarket();
+  const ageMin = saved ? (Date.now() - new Date(saved.at).getTime()) / 60000 : Infinity;
+  if (ageMin <= (state.store.settings.priceCacheMinutes || 10)) return;
+  await refreshAllPrices();
+  updatePriceStamp();
+}
+
+function gatherToggle(onChange) {
+  const cb = h('input', { type: 'checkbox' }); cb.checked = !!state.store.settings.gatherFree;
+  cb.addEventListener('change', async () => { await patch({ settings: { gatherFree: cb.checked } }); onChange(); });
+  return h('label', { class: 'row', title: uiText("Markette satılmayan toplama malzemelerini (bitki, maden…) kendin topladığını varsayıp maliyetini 0 sayar") }, cb, h('span', { class: 'muted', text: uiText("Toplanan malzemeler bedava") }));
+}
+
+async function openSuggest() {
+  const body = h('div', { class: 'suggest-grid' }, h('div', { class: 'muted', style: 'padding:20px', text: uiText("Hesaplanıyor…") }));
+  const status = h('div', { class: 'small muted' });
+  const srv = state.servers.find(x => String(x.serverId) === String(state.store.settings.serverId));
+  modal(`${uiText("En kârlı ürünler · İlk ")}${SUGGESTION_LIMIT} · ${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {}, h('div', { class: 'row' }, gatherToggle(() => openSuggest()), h('span', { class: 'grow' })), status, body), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  document.querySelector('.modal').classList.add('wide');
+  try { await ensureFreshPrices(); }
+  catch (e) { status.textContent = `${uiText("Fiyatlar güncellenemedi (")}${errText(e)}${uiText("), kayıtlı fiyatlar kullanılıyor.")}`; }
+  const warning=status.textContent.startsWith(uiText("Fiyatlar güncellenemedi"))?uiText("Güncelleme başarısız · "):'';
+  const tax = uiText("Server %10 · World %20");
+  const rows = computeProfitRows().map(r => {
+    const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
+    return { ...r, top: useBest ? r.profitBest : r.profit, topCost: useBest ? r.unitBest : r.unitBuy, viaBest: useBest };
+  }).filter(r => r.top != null && r.top > 0 && r.sell != null);
+  // one row per item (best recipe)
+  const byItem = new Map();
+  for (const r of rows) if (!byItem.has(r.id) || byItem.get(r.id).top < r.top) byItem.set(r.id, r);
+  const top = [...byItem.values()].sort((a, b) => b.top - a.top).slice(0, SUGGESTION_LIMIT);
+  const saved = savedMarket();
+  status.textContent = warning + `${uiText("Tüketim ve malzemeler · vergi ")}${tax} · ${saved ? uiText("fiyatlar ") + new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : uiText("elle girilen fiyatlar")} · ${byItem.size}${uiText(" kârlı ürün bulundu · ")}${top.length}${uiText(" öneri")}`;
+  if (!top.length) {
+    const all = computeProfitRows();
+    const sellable = new Set(all.filter(r => r.sell != null).map(r => r.id)).size;
+    const calc = new Set(all.filter(r => r.profit != null || r.profitBest != null).map(r => r.id)).size;
+    body.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: `${uiText("Şu an kârlı bir item bulunamadı. Markette satış fiyatı olan ")}${sellable}${uiText(" craft item'ından ")}${calc}${uiText(" tanesinin bütün malzeme fiyatları biliniyor, hepsi zararda. Eksik malzemelerin fiyatını elle girebilir ya da \"Toplanan malzemeler bedava\"yı açabilirsin.")}` }));
+    return;
+  }
+  body.replaceChildren(...top.map((r, i) => {
+    const it = item(r.id);
+    const pct = r.topCost ? (r.top / r.topCost) * 100 : null;
+    const warn = r.listings != null && r.listings <= 2;
+    return h('div', { class: 'sug-card', onclick: () => { closeModal(); openItem(r.id); }, title: uiText("Craft ağacını aç") },
+      h('div', { class: 'sug-rank', text: `#${i + 1}` }),
+      h('div', { class: 'card-head' }, iconEl(it), h('div', { class: 'li-main' }, h('div', { class: `card-name grade-${it.grade}`, text: it.name }), h('div', { class: 'card-sub', text: r.recipe.name || '' }))),
+      saleAdvice(r),
+      priceFloor(r.topCost,r.wPrice),
+      h('div', { class: 'sug-profit', text: `+${fmt(r.top)}` }),
+      h('div', { class: 'sug-pct', text: pct != null ? uiPercent(pct.toFixed(0))+uiText(" kâr") : '' }),
+      h('div', { class: 'card-prices' },
+        h('span', { class: 'k', text: `${uiText("Satış · ")}${WHERE_TR[r.sellWhere] || ''}` }), h('span', { class: 'v', text: fmt(r.sell) }),
+        h('span', { class: 'k', text: uiText("Vergi sonrası") }), h('span', { class: 'v', text: fmt(r.net) }),
+        h('span', { class: 'k', text: r.viaBest ? uiText("Maliyet (en ucuz yol)") : uiText("Malzeme maliyeti") }), h('span', { class: 'v', text: fmt(r.topCost) }),
+        h('span', { class: 'k', text: uiText("Malzemeler") }), h('span', { class: 'v small', text: fromText(r.from) }),
+        h('span', { class: 'k', text: uiText("İlan sayısı") }), h('span', { class: `v ${warn ? 'warn' : ''}`, text: r.listings ?? '—' })),
+      warn ? h('div', { class: 'cycle-note', text: uiText("Az ilan var, fiyat yanıltıcı olabilir") }) : null,
+      r.viaBest ? h('div', { class: 'small muted', style: 'margin-top:4px', text: uiText("Bazı alt malzemeleri craft etmek daha ucuz") }) : null);
+  }));
+}
+
+async function runItemSync(force) {
+  const all = Object.values(state.store.items);
+  if (!force && state.store.itemsSyncedAt && ['Usable_001','Misc_001','Equip_Weapon','Equip_Armor','Equip_Accessory','Usable_Skin','Housing'].every(c=>all.some(i=>i.cat1===c))) return;
+  const st = $('#syncStatus');
+  window.api.onSyncProgress((p) => {
+    st.textContent = p.finished ? (p.error ? uiText("item listesi indirilemedi") : '') : `${uiText("item listesi ")}${Math.round(100 * p.done / (p.total || 1))}%`;
+  });
+  const r = await window.api.syncAllItems();
+  state.store = await window.api.getStore();
+  if (r && r.ok) { loadSavedPrices(); toast(`${r.count.toLocaleString(uiText("tr-TR"))}${uiText(" item indirildi")}`); state.categories = await window.api.listCategories().catch(() => state.categories); renderAll(); refreshList(); }
+}
+
+function productCounts(){
+  const products=[...state.market].filter(([id])=>isTracked(item(id)));
+  return {serverCount:products.filter(([,v])=>v.price!=null).length,worldCount:products.filter(([,v])=>v.worldPrice!=null).length};
+}
+function updatePriceStamp() {
+  const counts=productCounts();
+  const saved = savedMarket();
+  const b = $('#priceSourceBadge');
+  if (!useQuest()) { document.querySelectorAll('.source').forEach(c=>c.classList.remove('selected')); b.textContent = uiText("Malzemeler · Elle giriş"); b.title=uiText("Malzeme fiyatlarını aç"); return; }
+  if(useQuest()){b.textContent=saved?uiText("Malzemeler · ")+counts.serverCount+' S / '+counts.worldCount+' W · '+new Date(saved.at).toLocaleTimeString(uiText("tr-TR"),{hour:'2-digit',minute:'2-digit'}):uiText("Questlog · veri yok"); b.title='Local · '+localSource()+' | World · Questlog';
+  $('#refreshPricesBtn').classList.toggle('selected',!!saved&&saved.source!=='exchange');
+  $('#exchangeBtn').classList.toggle('selected',saved?.source==='exchange');return;}
+
+}
+
+function renderAll() { renderServerSelect(); updatePriceStamp(); renderCatTree(); renderTree(); renderDetail(); }
+
+// ---------- boot ----------
+function languageChanged(){
+  refreshLabels();
+  if(!state.store)return;
+  $('#toast').classList.remove('show');
+  $('#syncStatus').textContent='';
+  $('#searchInput').placeholder=uiText('Ürün veya malzeme ara');
+  renderAll();refreshList();
+}
+async function boot() {
+  state.store = await window.api.getStore();
+  state.servers = await window.api.listServers(state.store.settings.region).catch(() => []);
+  state.categories = await window.api.listCategories().catch(() => []);
+  loadSavedPrices();
+  renderAll();
+  if (useQuest()) loadQuest();
+  $('#regionSelect').addEventListener('change', onServerChange);
+  $('#serverSelect').addEventListener('change', onServerChange);
+  $('#searchInput').addEventListener('input', onSearchInput);
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('#fCraft').addEventListener('change', () => { renderCatTree(); refreshList(); });
+  $('#fTrade').addEventListener('change', () => {renderCatTree();refreshList();});
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#profitBtn').addEventListener('click', openProfitPanel);
+  $('#tradeBtn').addEventListener('click', openTrades);
+  $('#suggestBtn').addEventListener('click', openSuggest);
+  $('#refreshPricesBtn').addEventListener('click',()=>refreshFrom('questlog'));
+  $('#exchangeBtn').addEventListener('click',()=>refreshFrom('exchange'));
+  $('#gameBtn').addEventListener('click',()=>{
+    const loading=$('#gameLoading');
+    loading.showModal();
+    setTimeout(()=>loading.close(),1200);
+  });
+  $('#exportBtn').addEventListener('click', async () => { const p = await window.api.exportData(); if (p) toast(uiText("Dışa aktarıldı")); });
+  $('#importBtn').addEventListener('click', async () => { const s = await window.api.importData(); if (s) { state.store = s; renderAll(); toast(uiText("İçe aktarıldı")); } });
+  window.addEventListener('resize', () => requestAnimationFrame(drawEdges));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  enablePan();
+  setTab('cats');
+  runItemSync(false);
+}
+boot();
+
+function openQuest(){
+  const status=h('p'), list=h('tbody');
+  const search=h('input',{type:'search',placeholder:uiText("Tarif veya meslek ara"),oninput:render});
+  const refresh=h('button',{class:'btn primary',text:uiText("Yenile"),onclick:load});
+  let data;
+  const names=new Map();
+  for(const [id,item] of Object.entries(state.store.items)){
+    if(!item.name || !isTracked(item)) continue;
+    const name=item.name.trim().toLowerCase();
+    names.set(name,names.has(name)?null:id);
+  }
+  const baseName=name=>name.replace(/\s*×\s*\d+$/u,"").trim().toLowerCase();
+  function recipeLink(name){
+    const id=names.get(baseName(name));
+    if(!id)return name;
+    return h('button',{class:'recipeLink',text:name,title:uiText("Üretim ağacını aç"),onclick:()=>{
+      closeModal();openItem(id);
+    }});
+  }
+  const key='questlog:bakarma:v1';
+  try {
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(saved?.rows?.length)show(saved,true);
+  } catch {}
+  function render(){
+    const q=search.value.toLowerCase().trim();
+    const rows=data?.rows.filter(r=>(r.name+' '+r.job).toLowerCase().includes(q))||[];
+    list.replaceChildren(...rows.map(r=>h('tr',{},
+      h('td',{},recipeLink(r.name),h('small',{text:r.detail})),h('td',{text:r.job}),
+      ...[r.cost,r.sale,r.profit,r.margin].map((n,i)=>h('td',{text:fmt(n)+(i===3?'%':''),class:i>=2?'gain':''})))));
+  }
+  function show(value,offline){
+    data={...value,rows:value.rows.filter(r=>names.has(baseName(r.name)))};
+    status.textContent=(offline?uiText("Bağlantı kurulamadı. Kayıtlı sonuçlar"):'Questlog')+' · '+data.rows.length+uiText(" tarif · ")+new Date(data.at).toLocaleString(uiText("tr-TR"));
+    render();
+  }
+  async function load(){
+    refresh.disabled=true;
+    status.textContent=data?uiText("Kayıtlı tablo gösteriliyor · Yenileniyor…"):uiText("Bakarma fiyatları alınıyor…");
+    try{show(await window.api.questBakarma(),false); try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
+    catch{if(data)show(data,true);else status.textContent=uiText("Questlog verisi alınamadı.")}
+    finally{refresh.disabled=false}
+  }
+  modal(uiText("Questlog · Bakarma ilk 50 içindeki ürün ve malzemeler"),h('div',{class:'quest'},
+    h('p',{text:uiText("Satış tutarı kesinti sonrasıdır. Başarı olasılığı Questlog tarafından hesaba katılır. World Market fiyatları bu tabloda yer almaz.")}),
+    h('div',{class:'row'},search,refresh,h('button',{class:'btn',text:uiText("Kapat"),onclick:closeModal})),status,
+    h('table',{},h('thead',{},h('tr',{},[uiText("Tarif"),uiText("Meslek"),uiText("Maliyet"),uiText("Net satış"),uiText("Kâr"),uiText("Marj")].map(text=>h('th',{text})))),list)),[]);
+  load();
+}
+$('#questBtn').onclick=openQuest;
+
+// Ingredient coverage for the active market snapshot, including missing listings.
+function openMaterials(){
+  const ids=materialIds();
+  for(const it of Object.values(state.store.items)) if(isMaterial(it)) ids.add(String(it.id));
+  const rows = [...ids].map(id=>{
+    const mk = useQuest() ? state.market.get(id) : null;
+    return {id,name:item(id).name || id,mk,price:buyPrice(id),source:buySource(id),
+      server:serverPrice(id),world:worldPrice(id)};
+  }).sort((a,b)=>Number(b.price!=null)-Number(a.price!=null)||a.name.localeCompare(b.name));
+  const body=h('tbody'),info=h('p',{class:'small muted'});
+  const search=h('input',{type:'search',placeholder:uiText("Malzeme veya ID ara"),oninput:draw});
+  const options=[
+    [uiText("Tümü"),()=>true],[uiText("İlanı olanlar"),x=>x.mk?.price!=null||x.mk?.worldPrice!=null],
+    [uiText("İki pazarda da ilanı olanlar"),x=>x.mk?.price!=null&&x.mk?.worldPrice!=null],
+    [uiText("İlanı olmayanlar"),x=>x.mk?.price==null&&x.mk?.worldPrice==null],
+    [uiText("Alış fiyatı eksik"),x=>x.price==null]
+  ];
+  const filter=h('select',{onchange:draw},options.map(([text],value)=>h('option',{value,text})));
+  const snapshot=savedMarket();
+  const label=useQuest()?sourceLabel():uiText("Elle giriş");
+  const listed=rows.filter(options[1][1]).length;
+  function cell(value,manual,at,count,active){
+    return h('td',{class:active?'gain':'',title:at?new Date(at).toLocaleString(uiText("tr-TR")):''},fmt(value),
+      manual?h('small',{text:uiText("elle")}):count?h('small',{text:count+uiText(" ilan")}):null);
+  }
+  function draw(){
+    const query=search.value.toLowerCase().trim();
+    const visible=rows.filter(options[filter.selectedIndex][1]).filter(x=>x.name.toLowerCase().includes(query)||x.id.includes(query));
+    info.textContent=visible.length+uiText(" satır · ")+listed+'/'+rows.length+uiText(" malzemede ilan var · ")+label+
+      (snapshot?uiText(" · Son indirme ")+new Date(snapshot.at).toLocaleString(uiText("tr-TR")):'')+uiText(" · — fiyat yok");
+    body.replaceChildren(...visible.map(x=>h('tr',{},
+      h('td',{},h('button',{class:'recipeLink',text:x.name,onclick:()=>{closeModal();openItem(x.id)}}),h('small',{text:x.id})),
+      cell(x.server,manualPrice(x.id)!=null,x.mk?.capturedAt,x.mk?.listings,x.source==='server'),
+      cell(x.world,manualWorldPrice(x.id)!=null,x.mk?.worldAt,x.mk?.worldListings,x.source==='world'),
+      cell(npcPrice(x.id),false,null,null,x.source==='npc'),
+      h('td',{text:WHERE_TR[x.source]||'—'}),h('td',{text:fmt(x.price)}))));
+  }
+  modal(uiText("Malzeme fiyatları · ")+$('#serverSelect').selectedOptions[0]?.textContent,h('div',{class:'quest'},
+    h('div',{class:'row'},search,filter,h('button',{class:'btn',text:uiText("Kapat"),onclick:closeModal})),info,
+    h('table',{},h('thead',{},h('tr',{},[uiText("Malzeme"),'Server','World','NPC',uiText("Alım yeri"),uiText("Birim maliyet")].map(text=>h('th',{text})))),body)),[]);
+  draw();
+}
+$('#priceSourceBadge').onclick=openMaterials;
+
+
+
+function saleAdvice(r) {
+  const world=r.sellWhere==='world';
+  const title=world?uiText("World’de sat"):uiText("Local’de sat");
+  let reason;
+  if(r.localExcluded) reason=uiText("World fiyatı daha düşük. Alıcılar Local ilanını tercih etmeyebilir.");
+  else if(r.sPrice==null || r.wPrice==null) reason=world?uiText("Local fiyatı yok."):uiText("World fiyatı yok.");
+  else {
+    const gain=Math.abs(r.wNet-r.sNet);
+    reason=gain<0.5?uiText("İki pazarda net gelir aynı."):uiText("Vergi sonrası ")+fmt(gain)+uiText(" Kina daha fazla kazanırsın.");
+  }
+  return h('div',{class:'sale-advice '+r.sellWhere},
+    h('strong',{text:uiText("Öneri · ")+title}),h('div',{text:reason}));
+}
+
+async function openTrades(){
+  const server=state.servers.find(x=>String(x.serverId)===String(state.store.settings.serverId));
+  const status=h('div',{class:'muted',text:uiText("Fiyatlar kontrol ediliyor…")});
+  const search=h('input',{type:'search',placeholder:uiText("Ürün adı veya ID ara"),oninput:draw});
+  const groups={Equip_Weapon:uiText("Silahlar"),Equip_Armor:uiText("Zırhlar"),Equip_Accessory:uiText("Aksesuarlar"),Usable_001:uiText("Tüketim"),Usable_Skin:uiText("Görünüm"),Housing:uiText("Ev / Arsa"),Misc_001:uiText("Diğer malzemeler")};
+  const category=h('select',{'aria-label':uiText("Kategori"),onchange:draw},
+    [uiText("Tümü"),...Object.values(groups),uiText("Üretim Malzemeleri"),uiText("Diğer")].map(text=>h('option',{text,value:text})));
+  const profitable=h('input',{type:'checkbox',onchange:draw});
+  profitable.checked=true;
+  const qty=h('input',{type:'number',value:1,min:1,max:99999,step:1,oninput:draw});
+  const sort=h('select',{onchange:draw},h('option',{value:'profit',text:uiText("En yüksek net kâr")}),h('option',{value:'percent',text:uiText("En yüksek getiri (%)")}));
+  const results=h('div',{class:'trade-results'});
+  const pages=h('div',{class:'trade-pages'});
+  let page=0;
+  let rows=[],ready=false;
+  const purchaseKey='tradePaid:v1:'+serverKey()+':';
+  modal(uiText("Al-Sat Fırsatları · ")+(server?.serverName||serverKey())+' → World',
+    h('div',{class:'trades'},
+      h('div',{class:'trade-tools'},search,category,sort,h('label',{},profitable,uiText(" Yalnızca kârlılar")),h('label',{},uiText("Adet "),qty),h('button',{class:'btn',text:uiText("Kapat"),onclick:closeModal})),
+      h('div',{class:'purchase-hint',text:uiText("Aldığım fiyat alanına adet başına ödediğin Kina tutarını yaz. Boş bırakırsan Local fiyatı kullanılır. Arama sonuçları ve fiyat girdiğin ürünler zararda da görünür.")}),
+      status,results,pages,
+      h('div',{class:'small muted',text:uiText("Minimum satış, alış maliyetini vergi sonrası aşan ilk tam Kina fiyatıdır. Local %10, World %20 kesilir. * Local alt sınırı World ilanından yüksek. Getiri ve toplam kâr World satışına göredir. World daha ucuzsa Local kârı gösterilmez. Tüm adetler aynı fiyattan alınıp satılırsa geçerlidir. İlan sayısı stok adedi değildir. Satış ve yeniden takas imkânını oyunda kontrol et.")})
+    ),[]);
+  results.closest('.modal').classList.add('wide');
+  let warning='';
+  try{ await ensureFreshPrices(); }
+  catch {warning=uiText("Güncelleme başarısız. ");}
+  if(!results.isConnected)return;
+  // Keep equipment out of the crafting dictionary and price map.
+  const snapshot=savedMarket();
+  const catalog=new Map((await window.api.tradeCatalog()).map(it=>[String(it.id),it]));
+  if(!results.isConnected)return;
+  for(const it of Object.values(state.store.items)){
+    const id=String(it.id);
+    catalog.set(id,{...catalog.get(id),...it,cat1:it.cat1||catalog.get(id)?.cat1});
+  }
+  for(const id of Object.keys(snapshot?.prices||{})){
+    if(!catalog.has(id))catalog.set(id,{id,name:uiText("Ürün #")+id});
+  }
+  for(const [id,it] of catalog){
+    const market=snapshot?.prices?.[id];
+    if(it.tradable===false && !market)continue;
+    const gear=!isTracked(it);
+    const group=isMaterial(it)?uiText("Üretim Malzemeleri"):groups[it.cat1]||uiText("Diğer");
+    const local=manualPrice(id)??market?.price,world=manualWorldPrice(id)??market?.worldPrice;
+    const stored=localStorage.getItem(purchaseKey+id);
+    const paid=stored!==null && Number.isSafeInteger(+stored) && +stored>=0 ? +stored : null;
+    rows.push({it,id,market,gear,group,local,world,paid});
+  }
+  const stamp=snapshot?uiText("Son indirme ")+new Date(snapshot.at).toLocaleString(uiText("tr-TR")):uiText("Elle girilen fiyatlar");
+  ready=true;
+  draw();
+
+  function draw(keepPage){
+    if(!ready)return;
+    pages.replaceChildren();
+    if(keepPage!==true)page=0;
+    const n=qty.valueAsNumber;
+    if(!Number.isInteger(n)||n<1||n>99999){results.textContent=uiText("1 ile 99.999 arasında bir adet gir.");return;}
+    const query=search.value.toLowerCase().trim();
+    const matching=rows.filter(r=>(category.value===uiText("Tümü")||category.value===r.group) &&
+      (r.it.name.toLowerCase().includes(query)||r.id.includes(query)));
+    const recalc=r=>Object.assign(r,CostEngine.tradeEstimate(r.local,r.world,r.paid,n));
+    matching.forEach(recalc);
+    const visible=matching.filter(r=>!profitable.checked||r.profit>0||r.paid!=null||query)
+      .sort((a,b)=>(b[sort.value]??-Infinity)-(a[sort.value]??-Infinity));
+    function counts(){
+      status.textContent=warning+matching.filter(r=>r.profit>0).length+uiText(" fırsat · ")+matching.length+uiText(" ürün · ")+stamp;
+    }
+    counts();
+    if(!visible.length){
+      results.textContent=matching.length?uiText("Bu grupta kârlı fırsat yok. Alış fiyatını girmek için ürünü ara veya “Yalnızca kârlılar” seçimini kaldır."):uiText("Ürün adıyla arayarak kendi alış fiyatını girebilirsin.");
+      return;
+    }
+    const money=v=>v==null?'—':v.toLocaleString(uiText("tr-TR"),{maximumFractionDigits:1});
+    const delta=v=>h('td',{class:v>0?'up':v<0?'down':'',text:(v>0?'+':'')+money(v)});
+    function quote(price,count,manual,time){
+      return h('td',{title:!manual&&time?new Date(time).toLocaleString(uiText("tr-TR")):''},money(price),
+        h('small',{class:!manual&&count<=2?'thin':'',text:manual?uiText("Elle"):count==null?'':count+uiText(" ilan")}));
+    }
+    function tradeRow(r){
+      const input=h('input',{class:'paid',type:'text',inputmode:'numeric',autocomplete:'off',
+        placeholder:money(r.local),value:r.paid==null?'':String(r.paid),'aria-label':r.it.name+uiText(" birim alış fiyatı"),
+        title:uiText("Birim alış fiyatı · Otomatik fiyata dönmek için sil")});
+      const entry=h('td',{},input,h('small'));
+      const tr=h('tr',{},
+        h('td',{},h(r.gear?'div':'button',{class:'trade-item'+(r.gear?' gear':''),title:'ID '+r.id,onclick:r.gear?null:()=>{closeModal();openItem(r.id)}},
+          r.it.image?iconEl(r.it,'sm'):null,h('span',{},r.it.name,h('small',{text:r.group})))),
+        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt),entry,
+        quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt));
+      function paint(invalid=false){
+        while(tr.cells.length>4)tr.deleteCell(-1);
+        input.classList.toggle('saved',r.paid!=null);
+        entry.lastChild.textContent=invalid?uiText("Geçersiz tutar"):r.paid!=null?uiText("Kaydedildi"):r.local!=null?uiText("Local fiyatı"):uiText("Fiyat gir");
+        if(invalid){
+          tr.append(h('td',{colspan:8,class:'down',text:uiText("Tam Kina tutarı gir. Örnek 10.000")}));
+          return;
+        }
+        const localCell=delta(r.localProfit);
+        if(r.localExcluded)localCell.title=uiText("World daha ucuz olduğu için Local satış hesaba katılmadı.");
+        tr.append(h('td',{},r.cost==null?'—':priceFloor(r.cost,r.world,'')),localCell,delta(r.profit),
+          h('td',{class:r.profit>0?'up':'',text:r.percent==null?'—':uiPercent(money(r.percent))}),
+          h('td',{text:money(r.totalCost)}),delta(r.totalProfit),
+          h('td',{text:r.tax==null?'—':'−'+money(r.tax)}),h('td',{text:money(r.net)}));
+      }
+      input.addEventListener('input',()=>{
+        const raw=input.value.trim();
+        const amount=raw===''?null:Number(raw.replaceAll(uiLanguage==='en'?',':'.',''));
+        const invalid=raw!==''&&(!(uiLanguage==='en'?/^(?:\d+|\d{1,3}(?:,\d{3})+)$/ : /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/).test(raw)||!Number.isSafeInteger(amount)||amount>999999999999);
+        input.setCustomValidity(invalid?uiText("Geçerli bir tam sayı gir."):'');
+        if(invalid){paint(true);return;}
+        try{
+          if(amount==null)localStorage.removeItem(purchaseKey+r.id);
+          else localStorage.setItem(purchaseKey+r.id,String(amount));
+        }catch{toast(uiText("Alış fiyatı kaydedilemedi."),true);input.value=r.paid??'';paint();return;}
+        r.paid=amount;
+        recalc(r);paint();counts();
+      });
+      input.addEventListener('blur',()=>{
+        input.setCustomValidity('');
+        input.value=r.paid==null?'':money(r.paid);
+        paint();
+      });
+      input.addEventListener('keydown',e=>{if(e.key==='Enter')input.blur()});
+      paint();
+      return tr;
+    }
+    const pageCount=Math.ceil(visible.length/100);
+    page=Math.min(page,pageCount-1);
+    if(pageCount>1)pages.replaceChildren(
+      h('button',{class:'btn small',text:uiText("‹ Önceki"),disabled:page===0,onclick:()=>{page--;draw(true)}}),
+      h('span',{text:(page+1)+' / '+pageCount+' · '+visible.length+uiText(" sonuç")}),
+      h('button',{class:'btn small',text:uiText("Sonraki ›"),disabled:page===pageCount-1,onclick:()=>{page++;draw(true)}}));
+    results.scrollTop=0;
+    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Aldığım fiyat"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
+    results.replaceChildren(h('table',{},
+      h('thead',{},h('tr',{},headers.map(text=>h('th',{text})))),
+      h('tbody',{},visible.slice(page*100,page*100+100).map(tradeRow))));
+  }
+}

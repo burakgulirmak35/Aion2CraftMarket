@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  questBakarma: () => ipcRenderer.invoke('quest:bakarma'),
+  tradeCatalog: () => ipcRenderer.invoke('trade:catalog'),
+  getStore: () => ipcRenderer.invoke('store:get'),
+  patchStore: (patch) => ipcRenderer.invoke('store:patch', patch),
+  searchItems: (args) => ipcRenderer.invoke('items:search', args),
+  listServers: (region) => ipcRenderer.invoke('servers:list', region),
+  listCategories: () => ipcRenderer.invoke('categories:list'),
+  syncAllItems: () => ipcRenderer.invoke('items:syncAll'),
+  onSyncProgress: (cb) => { ipcRenderer.removeAllListeners('items:syncProgress'); ipcRenderer.on('items:syncProgress', (_e, p) => cb(p)); },
+  questMarkets: source => ipcRenderer.invoke('price:questMarkets',source),
+
+  exportData: () => ipcRenderer.invoke('data:export'),
+  importData: () => ipcRenderer.invoke('data:import'),
+  openExternal: (url) => ipcRenderer.invoke('open:external', url)
+});
+

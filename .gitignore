@@ -1,0 +1,37 @@
+# Whitelist: ignore everything at the top level, then allow the real source.
+/*
+!/.gitignore
+!/README.md
+!/package.json
+!/package-lock.json
+!/main.js
+!/market.js
+!/preload.js
+!/questlog.js
+!/renderer/
+!/data/
+!/test/
+!/tools/
+!/installer/
+
+# Installer: keep only the hand-written scripts (payload/remove.nsh are generated).
+/installer/*
+!/installer/setup.nsi
+!/installer/build.ps1
+!/installer/verify.ps1
+
+# Never commit these, wherever they appear.
+node_modules/
+dist/
+release/
+out/
+*.exe
+*.asar
+*.zip
+*.7z
+*.tgz
+*.log
+.env
+.env.*
+*.pem
+*.key

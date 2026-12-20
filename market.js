@@ -1,0 +1,66 @@
+'use strict';
+
+const base = 'https://questlog.gg/aion-2/api/trpc/auctionHouse.';
+async function exchangeLocal(settings,getJson) {
+  const api='https://aion2.exchange/api/';
+  const {servers}=await getJson(api+'servers');
+  const server=servers?.find(s=>s.region.toUpperCase()===settings.region.toUpperCase() &&
+    Number(s.game_server_key)===Number(settings.serverId));
+  if(!server?.server_id) throw Error('Aion2.exchange üzerinde bu sunucu bulunamadı.');
+  const local=new Map();
+  let offset=0,total;
+  do {
+    const params=new URLSearchParams({sort:'name',order:'asc',window:'24h',limit:'100',offset:String(offset),server:String(server.server_id)});
+    const page=await getJson(api+'items?'+params);
+    if(!Array.isArray(page.items)||!page.items.length||Number(page.offset)!==offset||
+      !Number.isSafeInteger(page.total)||page.total<1||page.total>50000)
+      throw Error('Aion2.exchange ilan listesi tamamlanamadı.');
+    total=page.total;
+    for(const it of page.items){
+      if(!it.listed || !(it.price>0) || !(it.listings>0))continue;
+      local.set(it.item_key,{itemId:Number(it.item_key),minPrice:Number(it.price),
+        listings:Number(it.listings),updatedAt:it.captured_at});
+    }
+    offset+=page.items.length;
+    if(offset<total)await new Promise(resolve=>setTimeout(resolve,150));
+  } while(offset<total);
+  return [...local.values()];
+}
+
+async function fetchMarkets(settings, getJson, source='questlog') {
+  async function rows(method) {
+    const data = (await getJson(base + method))?.result?.data;
+    if (!Array.isArray(data) || !data.length) throw Error('Questlog boş veya geçersiz yanıt verdi');
+    return data;
+  }
+  const servers = await rows('getServers');
+  const server = servers.find(s => s.world === false && s.serverId === Number(settings.serverId)
+    && s.region === settings.region.toLowerCase());
+  if (!server) throw Error('Questlog sunucuyu bulamadı');
+  const worlds = servers.filter(s => s.world === true && s.region === server.region && s.race === server.race);
+  if (worlds.length !== 1) throw Error('World Market eşleştirilemedi');
+  const listings = s => rows('getListings?input=' + encodeURIComponent(JSON.stringify({serverId:s.serverId})));
+  const localName=source==='exchange'?'Aion2.exchange':'Questlog';
+  const localRequest=source==='exchange'?exchangeLocal(settings,getJson):listings(server);
+  const [local, global] = await Promise.all([
+    localRequest.catch(()=>{throw Error(localName+' Local fiyatları alınamadı.');}),
+    listings(worlds[0]).catch(()=>{throw Error('World fiyatları Questlog’dan alınamadı.');})
+  ]);
+  const prices = {};
+  function add(items, world) {
+    let count = 0;
+    for (const it of items) {
+      if (!Number.isSafeInteger(it.itemId) || it.itemId <= 0 ||
+          !Number.isSafeInteger(it.minPrice) || it.minPrice <= 0 || !(it.listings > 0)) continue;
+      const p = prices[it.itemId] ??= {ok:true, price:null, worldPrice:null};
+      if (world) Object.assign(p,{worldPrice:it.minPrice,worldListings:it.listings,worldAt:it.updatedAt});
+      else Object.assign(p,{price:it.minPrice,listings:it.listings,capturedAt:it.updatedAt,onMarket:true});
+      count++;
+    }
+    if (!count) throw Error((world || source==='questlog'?'Questlog':'Aion2.exchange')+' ilan fiyatları doğrulanamadı');
+    return count;
+  }
+  return {source,serverCount:add(local,false),worldCount:add(global,true),worldId:worlds[0].serverId,
+    at:new Date().toISOString(), prices};
+}
+module.exports = {fetchMarkets};

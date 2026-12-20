@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {tradeEstimate,minimumPrices}=require('../renderer/cost');
+const a=tradeEstimate(12000,15000,10000,3);
+assert.equal(a.localProfit,800);
+assert.equal(a.profit,2000);
+assert.equal(a.totalProfit,6000);
+assert.equal(a.totalCost,30000);
+assert.equal(a.percent,20);
+assert.deepEqual(minimumPrices(a.cost),{local:11112,world:12501});
+assert.equal(tradeEstimate(15000,12000,10000).localProfit,null);
+assert.equal(tradeEstimate(15000,12000,10000).profit,-400);
+assert.equal(tradeEstimate(12000,15000,null).profit,0);
+assert.equal(tradeEstimate(null,15000,10000).profit,2000);
+assert.equal(tradeEstimate(12000,null,10000).profit,null);
+assert.equal(tradeEstimate(12000,15000,0).percent,null);
+console.log('Purchase cost tests passed');

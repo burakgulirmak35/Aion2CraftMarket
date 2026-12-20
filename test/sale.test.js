@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const {saleOptions} = require('../renderer/cost');
+assert.deepEqual(saleOptions(1000,800),{best:{where:'world',price:800,net:640},sNet:null,wNet:640,localExcluded:true});
+assert.equal(saleOptions(1000,1000).best.net,900);
+assert.equal(saleOptions(1000,1100).best.where,'server');
+assert.equal(saleOptions(1000,1200).best.where,'world');
+assert.equal(saleOptions(1000,null).best.net,900);
+assert.equal(saleOptions(null,800).best.net,640);
+assert.equal(saleOptions(null,null).best,null);
+console.log('Sale tests passed');
