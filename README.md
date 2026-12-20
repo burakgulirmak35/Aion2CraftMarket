@@ -52,6 +52,10 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.11.2 · Güncellemeler ayrı repodan
+
+- Kaynak kod private. Kurulum dosyaları ve otomatik güncelleme public **burakgulirmak35/Aion2CraftMarket-Releases** reposundan gelir. 0.11.1 ve öncesi bu sürümü kendisi bulamaz, 0.11.2 bir kez elle kurulmalı.
+
 ## 0.11.1 · Karşılama kartı
 
 - Uygulama açılırken Burak Gülırmak'tan bir merhaba kartı çıkar ("Thank you!" düğmesine basmadan uygulama başlamaz).

@@ -6,7 +6,8 @@ const { pipeline } = require('node:stream/promises');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 
-const repo = 'burakgulirmak35/Aion2CraftMarket';
+// Source code is private; installers are published in a separate public repo so auto-update keeps working.
+const repo = 'burakgulirmak35/Aion2CraftMarket-Releases';
 const endpoint = 'https://api.github.com/repos/' + repo + '/releases/latest';
 const headers = { 'User-Agent': 'Aion2CraftMarket', Accept: 'application/vnd.github+json' };
 
