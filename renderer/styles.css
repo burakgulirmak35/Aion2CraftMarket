@@ -353,8 +353,9 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .watch-bar,.watch-list,.watch-chip,.watch-option { display:flex; align-items:center; }
 .watch-bar { gap:5px; min-width:140px; }
 .watch-list { gap:6px; max-width:clamp(160px,calc(100vw - 900px),600px); overflow-x:auto; scrollbar-width:thin; }
-.watch-chip { flex:none; border:1px solid #3d6b5a; border-radius:7px; overflow:hidden; background:var(--panel2); }
-.watch-chip button { border:0; background:transparent; padding:5px 8px; }
+.watch-exit,.watch-chip { flex:none; border:1px solid #3d6b5a; border-radius:7px; overflow:hidden; background:var(--panel2); }
+.watch-exit { display:flex; align-items:center; white-space:nowrap; }
+.watch-exit button,.watch-chip button { border:0; background:transparent; padding:5px 8px; }
 .watch-price { white-space:nowrap; }
 .watch-price span { display:inline-block; max-width:145px; vertical-align:bottom; overflow:hidden; text-overflow:ellipsis; }
 .watch-price:hover,.watch-option:hover { background:#223b48; }
@@ -404,6 +405,21 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .tool-card { background: var(--panel); border: 1px solid var(--warn); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.5); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .tool-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tool-card .btn { align-self: flex-start; }
+.tool-card[data-key^="watch:"] { border-color:#3d997c; }
+.tool-card[data-key^="watch:"] strong { color:var(--good); }
+@media (prefers-reduced-motion: no-preference) {
+  #watchAdd,.watch-option,.watch-remove,.watch-price { transition:background-color .16s, color .16s, transform .16s; }
+  #watchAdd:hover { background:#173b36; transform:scale(1.06); }
+  #watchAdd:active,.watch-remove:active { transform:scale(.92); }
+  .watch-picker { animation:watchReveal .2s ease-out; }
+  .tool-card[data-key^="watch:"] { animation:watchReveal .28s ease-out, watchGlow 1.4s ease-out; }
+}
+@keyframes watchReveal {
+  from { opacity:0; transform:translateY(7px); }
+}
+@keyframes watchGlow {
+  20% { border-color:#69f6bd; box-shadow:0 0 22px #32e6a739, inset 0 0 24px #32e6a714; }
+}
 .shop-table .recipeLink { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
 .shop-table .recipeLink:hover { text-decoration: underline; }
 .chart-tip .legend.local { color: #7aa7ff; } .chart-tip .legend.world { color: #e0a8ff; }

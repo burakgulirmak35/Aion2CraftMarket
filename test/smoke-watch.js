@@ -31,6 +31,20 @@ app.on('browser-window-created',(_,win)=>{
       assert.equal(await js("document.querySelectorAll('[data-key^=watch]').length"),1);
       await js("document.querySelector('[data-key^=watch] button').click();checkWatch(['610670042'])");
       assert.equal(await js("document.querySelectorAll('[data-key^=watch]').length"),0);
+      // A second render after catalog loading must preserve the price animation.
+      assert.equal(await js(`(() => {
+        const chip=document.querySelector('.watch-chip[data-id="610670042"]');
+        const price=savedMarket().prices['610670042'];
+        const motion=matchMedia('(prefers-reduced-motion: no-preference)').matches;
+        function pulse(value) {
+          chip.getAnimations().forEach(a=>a.cancel());
+          price.price=value;
+          renderWatchList(); renderWatchList();
+          return chip.getAnimations().length;
+        }
+        return pulse(4500)===Number(motion) && pulse(4200)===Number(motion)
+          && pulse(4200)===0 && pulse(null)===0 && pulse(4200)===0;
+      })()`),true);
       await js("savedMarket().prices['610670042'].price=5900;checkWatch(['610670042'])");
       await js("savedMarket().prices['610670042'].worldPrice=4900;checkWatch(['610670042'])");
       assert.match(await js("document.querySelector('[data-key^=watch]').dataset.key"), /:world$/);

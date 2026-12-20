@@ -444,24 +444,62 @@ function changeWatch(id, add) {
       if (card.dataset.key.split(':')[2] === id) card.remove();
     }
   }
-  renderWatchList();
+  renderWatchList(add ? id : null);
   if (add) {
     $('#watchList').scrollLeft = $('#watchList').scrollWidth;
     checkWatch([id]);
   }
 }
-function renderWatchList() {
+function renderWatchList(addedId = null) {
   const list = $('#watchList');
-  list.replaceChildren(...watchedItems().map(id => {
+  const ids = watchedItems();
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  for (const chip of list.querySelectorAll('.watch-chip')) {
+    if (ids.includes(chip.dataset.id)) continue;
+    if (!motion) { chip.remove(); continue; }
+    // Retire controls immediately, then collapse their space in the row.
+    chip.inert = true;
+    chip.querySelector('[id]')?.removeAttribute('id');
+    chip.className = 'watch-exit';
+    chip.animate([
+      { width: chip.offsetWidth + 'px', opacity: 1 },
+      { width: '0px', opacity: 0, transform: 'scale(.82)' }
+    ], { duration: 175, easing: 'ease-out' }).finished.then(() => chip.remove(), () => chip.remove());
+  }
+  for (const id of ids) {
     const name = marketName(id);
-    const price = snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world');
-    const label = fill("{name} · son 7 gün", { name });
-    return h('div', { class: 'watch-chip', dataset: { id } },
-      h('button', { id: id === '610610013' ? 'watchBtn' : null, class: 'watch-price', title: label,
-        onclick: () => openWatch(id) }, h('span', { text: name }), price != null ? ' · ' + fmt(price) : ''),
-      h('button', { class: 'watch-remove', text: '×', title: uiText("Takipten çıkar"),
-        'aria-label': uiText("Takipten çıkar") + ' · ' + name, onclick: () => changeWatch(id, false) }));
-  }));
+    const local = snapshotPrice(id, 'server');
+    const price = local ?? snapshotPrice(id, 'world');
+    const source = serverKey() + (local == null ? ':world' : ':server');
+    let chip = list.querySelector('.watch-chip[data-id="' + id + '"]');
+    if (!chip) {
+      chip = h('div', { class: 'watch-chip', dataset: { id } },
+        h('button', { id: id === '610610013' ? 'watchBtn' : null, class: 'watch-price',
+          onclick: () => openWatch(id) }, h('span'), document.createTextNode('')),
+        h('button', { class: 'watch-remove', text: '×', title: uiText("Takipten çıkar"),
+          onclick: () => changeWatch(id, false) }));
+      list.append(chip);
+      if (addedId === id && motion) chip.animate([
+        { opacity: 0, transform: 'translateY(5px) scale(.9)' },
+        { opacity: 1, transform: 'none' }
+      ], { duration: 260, easing: 'cubic-bezier(.2,.85,.3,1.25)' });
+    }
+    const button = chip.firstElementChild;
+    button.title = fill("{name} · son 7 gün", { name });
+    button.firstElementChild.textContent = name;
+    button.lastChild.textContent = price != null ? ' · ' + fmt(price) : '';
+    chip.lastElementChild.setAttribute('aria-label', uiText("Takipten çıkar") + ' · ' + name);
+    const prev = Number(chip.dataset.price);
+    if (motion && prev > 0 && price != null && prev !== Number(price) && source === chip.dataset.source) {
+      const color = price < prev ? '#42edb0' : '#ff887d';
+      chip.animate([
+        { borderColor: color, color, boxShadow: 'inset 0 0 16px ' + color + '40' },
+        {}
+      ], { duration: 1250, easing: 'ease-out' });
+    }
+    chip.dataset.price = price ?? '';
+    chip.dataset.source = source;
+  }
 }
 async function openWatchPicker() {
   const search = h('input', { type: 'search', placeholder: uiText("Ürün adı veya ID ara") });
