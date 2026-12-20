@@ -1,12 +1,17 @@
 'use strict';
 
 const base = 'https://questlog.gg/aion-2/api/trpc/auctionHouse.';
-async function exchangeLocal(settings,getJson) {
-  const api='https://aion2.exchange/api/';
-  const {servers}=await getJson(api+'servers');
+const exchangeApi='https://aion2.exchange/api/';
+async function exchangeServer(settings,getJson) {
+  const {servers}=await getJson(exchangeApi+'servers');
   const server=servers?.find(s=>s.region.toUpperCase()===settings.region.toUpperCase() &&
     Number(s.game_server_key)===Number(settings.serverId));
   if(!server?.server_id) throw Error('Aion2.exchange üzerinde bu sunucu bulunamadı.');
+  return server;
+}
+async function exchangeLocal(settings,getJson) {
+  const api=exchangeApi;
+  const server=await exchangeServer(settings,getJson);
   const local=new Map();
   let offset=0,total;
   do {
@@ -53,8 +58,10 @@ async function fetchMarkets(settings, getJson, source='questlog') {
       if (!Number.isSafeInteger(it.itemId) || it.itemId <= 0 ||
           !Number.isSafeInteger(it.minPrice) || it.minPrice <= 0 || !(it.listings > 0)) continue;
       const p = prices[it.itemId] ??= {ok:true, price:null, worldPrice:null};
-      if (world) Object.assign(p,{worldPrice:it.minPrice,worldListings:it.listings,worldAt:it.updatedAt});
-      else Object.assign(p,{price:it.minPrice,listings:it.listings,capturedAt:it.updatedAt,onMarket:true});
+      if (world) Object.assign(p,{worldPrice:it.minPrice,worldListings:it.listings,worldAt:it.updatedAt},
+        it.median7d>0?{worldMedian7d:it.median7d}:{});
+      else Object.assign(p,{price:it.minPrice,listings:it.listings,capturedAt:it.updatedAt,onMarket:true},
+        it.median7d>0?{median7d:it.median7d}:{});
       count++;
     }
     if (!count) throw Error((world || source==='questlog'?'Questlog':'Aion2.exchange')+' ilan fiyatları doğrulanamadı');
@@ -63,4 +70,34 @@ async function fetchMarkets(settings, getJson, source='questlog') {
   return {source,serverCount:add(local,false),worldCount:add(global,true),worldId:worlds[0].serverId,
     at:new Date().toISOString(), prices};
 }
-module.exports = {fetchMarkets};
+// Lowest and highest Local listing price of the last 24 hours, from Aion2.exchange hourly snapshots.
+// No public source publishes completed sales, so the hourly cheapest listing is the closest measure.
+const RANGE_CHUNK=100; // the API accepts at most 100 item ids per request
+async function fetchRanges(settings,getJson,ids) {
+  const server=await exchangeServer(settings,getJson);
+  const keys=[...new Set(ids.map(Number))].filter(n=>Number.isSafeInteger(n)&&n>0);
+  const chunks=[];
+  for(let i=0;i<keys.length;i+=RANGE_CHUNK) chunks.push(keys.slice(i,i+RANGE_CHUNK));
+  const ranges={};
+  let next=0,failed=0;
+  const worker=async()=>{
+    while(next<chunks.length){
+      const chunk=chunks[next++];
+      const params=new URLSearchParams({server:String(server.server_id),window:'24h',keys:chunk.join(',')});
+      let data=null;
+      for(let attempt=0;attempt<2 && !data;attempt++){
+        try{data=await getJson(exchangeApi+'sparklines?'+params);}
+        catch{await new Promise(resolve=>setTimeout(resolve,800));}
+      }
+      if(!Array.isArray(data?.sparklines)){failed++;continue;}
+      for(const line of data.sparklines){
+        const prices=(line.points||[]).map(p=>Number(p.price)).filter(p=>Number.isFinite(p)&&p>0);
+        if(prices.length) ranges[line.item_key]={low:Math.min(...prices),high:Math.max(...prices),samples:prices.length};
+      }
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  if(chunks.length && failed===chunks.length) throw Error('Son 24 saat fiyatları alınamadı.');
+  return {at:new Date().toISOString(),source:'Aion2.exchange',ranges};
+}
+module.exports = {fetchMarkets,fetchRanges};

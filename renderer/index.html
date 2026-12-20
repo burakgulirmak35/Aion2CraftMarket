@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.9.6</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.9.7</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -28,7 +28,7 @@
     <div class="topbar-group reports">
       <button id="tradeBtn" class="btn trade-btn">Al-Sat Fırsatları</button>
       <button id="suggestBtn" class="btn suggest" title="En kârlı 50 ürünü göster">★ Öner bana</button>
-      <button id="questBtn" class="btn" title="Bakarma · İlk 50 tarifi çevrimiçi ara">Search Online</button><button id="profitBtn" class="btn primary" title="Son fiyatlarla kâra göre sıralanmış ürünleri göster">Kâr Sıralaması</button>
+      <button id="questBtn" class="btn" title="Bakarma · İlk 50 tarifi çevrimiçi ara">Çevrimiçi ara</button><button id="profitBtn" class="btn primary" title="Son fiyatlarla kâra göre sıralanmış ürünleri göster">Kâr Sıralaması</button>
     </div>
     <div class="topbar-group right">
       <button id="languageBtn" class="btn" aria-haspopup="dialog" title="Dil seç">Dil seç</button>
@@ -46,7 +46,7 @@
         <button class="tab" data-tab="craft">Craft</button>
       </div>
       <div class="search-box">
-        <input id="searchInput" type="search" placeholder="Item ara (örn. Mana Potion)" autocomplete="off" />
+        <input id="searchInput" type="search" placeholder="Ürün veya malzeme ara" autocomplete="off" />
         <div class="filters">
           <label><input type="checkbox" id="fCraft" /> Craft edilebilen</label>
           <label><input type="checkbox" id="fTrade" /> Takas edilebilir</label>
@@ -82,6 +82,7 @@
     </form>
   </dialog>
   <dialog id="gameLoading" aria-label="Yükleniyor"><span class="spinner"></span>Yükleniyor…</dialog>
+  <aside id="suggestPopup" class="suggest-popup" role="status" aria-live="polite" hidden></aside>
   <div id="modalRoot"></div>
   <div id="toast" class="toast"></div>
 

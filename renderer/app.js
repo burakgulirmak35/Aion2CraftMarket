@@ -106,6 +106,20 @@ function serverPrice(id) {
   if (m != null) return m;
   return useQuest() ? marketPrice(id) : null;
 }
+// Lowest and highest Local price of the last 24 hours (hourly cheapest listing, Aion2.exchange).
+function range24h(id) {
+  if (!useQuest()) return null;
+  return state.store.priceRanges?.[serverKey()]?.ranges?.[String(id)] || null;
+}
+function rangeTitle() {
+  const saved = state.store.priceRanges?.[serverKey()];
+  return uiText("Son 24 saatte saatlik en ucuz Local ilan fiyatının en düşüğü ve en yükseği (Aion2.exchange). Oyun tamamlanan satışları yayınlamıyor.")
+    + (saved ? ' · ' + new Date(saved.at).toLocaleString(uiText("tr-TR")) : '');
+}
+function rangeText(id) {
+  const r = range24h(id);
+  return r ? `${fmt(r.low)} – ${fmt(r.high)}` : '—';
+}
 function listingsOf(id) {
   const mk = state.market.get(String(id));
   return mk && mk.ok && mk.listings != null ? mk.listings : null;
@@ -492,6 +506,8 @@ function renderDetail() {
       mk && mk.ok && mk.listings != null ? [h('span', { class: 'k', text: uiText("İlan sayısı") }), h('span', { class: 'v', text: String(mk.listings) })] : null,
       mk && mk.ok && mk.avgSale28d != null ? [h('span', { class: 'k', text: uiText("28 gün ort. satış") }), h('span', { class: 'v', text: fmt(mk.avgSale28d) })] : null,
       mk && mk.ok && mk.capturedAt ? [h('span', { class: 'k', text: uiText("Veri zamanı") }), h('span', { class: 'v small', text: new Date(mk.capturedAt).toLocaleString(uiText("tr-TR")) })] : null,
+      range24h(id) ? [h('span', { class: 'k', title: rangeTitle(), text: uiText("Son 24 saat · en düşük") }), h('span', { class: 'v', title: rangeTitle(), text: fmt(range24h(id).low) }),
+        h('span', { class: 'k', title: rangeTitle(), text: uiText("Son 24 saat · en yüksek") }), h('span', { class: 'v', title: rangeTitle(), text: fmt(range24h(id).high) })] : null,
       worldPrice(id) != null ? [h('span', { class: 'k', text: 'World Market' }), h('span', { class: 'v', text: `${fmt(worldPrice(id))}${manualWorldPrice(id) != null ? uiText(" (elle)") : ''}` })] : null,
       useQuest() && mk?.worldAt ? [h('span',{class:'k',text:'World · '+mk.worldListings+uiText(" ilan")}),h('span',{class:'v small',text:new Date(mk.worldAt).toLocaleString(uiText("tr-TR"))})] : null,
       bestSell(id) ? [h('span', { class: 'k', text: uiText("En iyi satış yeri") }), h('span', { class: 'v good', text: `${WHERE_TR[bestSell(id).where]} · net ${fmt(bestSell(id).net)}` })] : null,
@@ -633,16 +649,20 @@ function openSettings() {
   src.value = s.priceSource;
 
   const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
+  const auto = h('input', { type: 'checkbox' }); auto.checked = s.autoRefresh !== false;
   modal(uiText("Ayarlar"), h('div', {},
     h('label', { class: 'field' }, h('span', { text: uiText("Item dili (resmi Aion 2 sözlüğü)") }), loc),
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat kaynağı") }), src),
 
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat önbelleği (dakika)") }), cache),
+    h('label', { class: 'row' }, auto, h('span', { text: uiText("Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster") })),
     h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
       h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(isTracked).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>isTracked(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
     h('div', { class: 'small muted', text: uiText("Üst çubuktan Local kaynağını seçebilirsin. World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
-    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10) } });
+    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked } });
+    scheduleAutoRefresh();
+    if (!auto.checked || !useQuest()) $('#suggestPopup').hidden = true;
 
     resetMarket(); closeModal(); renderAll();
     if (useQuest()) loadQuest();
@@ -695,6 +715,8 @@ async function downloadPrices(sourceName) {
   const r = await window.api.questMarkets(sourceName);
 
   if (!r.ok) throw new Error(r.error);
+  // The 24 hour low/high is extra information: keep the new prices even if it fails.
+  await window.api.priceRanges().catch(e=>console.warn('24h ranges:',errText(e)));
   const latest = await window.api.getStore();
   if(source!==sourceKey()) throw Error(uiText("Sunucu değişti"));
   state.store = latest;
@@ -707,14 +729,32 @@ function loadSavedPrices() {
   if (!saved || !useQuest()) return null;
   const materials=materialIds();
   for (const [id,v] of Object.entries(saved.prices || {})) {
-    if(materials.has(id)||isTracked(item(id))) state.market.set(id,v);
+    // Craftable gear is part of the profit ranking, so its price is kept as well.
+    if(materials.has(id)||isTracked(item(id))||recipesOf(id).length) state.market.set(id,v);
   }
   return saved.at;
 }
 
 // ---------- profit calculator ----------
 
-const profitState = { running: false, rows: null, at: null, hideMissing: true, sort: 'profit', open: new Set() };
+const profitState = { running: false, rows: null, at: null, hideMissing: false, sort: 'profit', open: new Set() };
+const PROFIT_PAGE = 100;
+
+// Item groups shared by the profit ranking and the trade list.
+const ITEM_GROUP_KEYS = ['Equip_Weapon','Equip_Armor','Equip_Accessory','Usable_001','Usable_Skin','Housing','Misc_001'];
+function groupLabels() {
+  return { Equip_Weapon: uiText("Silahlar"), Equip_Armor: uiText("Zırhlar"), Equip_Accessory: uiText("Aksesuarlar"), Usable_001: uiText("Tüketim"),
+    Usable_Skin: uiText("Görünüm"), Housing: uiText("Ev / Arsa"), Misc_001: uiText("Diğer malzemeler"), materials: uiText("Üretim Malzemeleri"), other: uiText("Diğer") };
+}
+function itemGroup(it) {
+  if (isMaterial(it)) return 'materials';
+  const cat1 = it.cat1 || state.catalog?.get(String(it.id))?.cat1;
+  return ITEM_GROUP_KEYS.includes(cat1) ? cat1 : 'other';
+}
+async function loadCatalog() {
+  if (!state.catalog) state.catalog = new Map((await window.api.tradeCatalog().catch(() => [])).map(it => [String(it.id), it]));
+  return state.catalog;
+}
 
 function isGatherable(id) { return sourcesOf(id).some(x => x.type === 'gather'); }
 function npcPrice(id) {
@@ -742,8 +782,8 @@ function buySource(id) {
 function computeProfitRows() {
   const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf: profitPriceOf });
   const rows = [];
+  // Every craftable item: consumables, materials and gear.
   for (const id of Object.keys(state.store.recipes)) {
-    if (!isTracked(item(id))) continue;
     const crafts = recipesOf(id).filter(r => r.type !== 'npc' && (r.ingredients || []).length);
     if (!crafts.length) continue;
     const sp = serverPrice(id), wp = worldPrice(id);
@@ -828,6 +868,12 @@ function openProfitPanel() {
   }
   const status = h('span', { class: 'muted small' });
   const tableBox = h('div', { class: 'profit-table-wrap' });
+  const pages = h('div', { class: 'trade-pages' });
+  let page = 0;
+  const search = h('input', { type: 'search', class: 'profit-search', placeholder: uiText("Ürün adı veya ID ara"), oninput: () => { page = 0; draw(); } });
+  const labels = groupLabels();
+  const category = h('select', { 'aria-label': uiText("Kategori"), onchange: () => { page = 0; draw(); } },
+    h('option', { value: 'all', text: uiText("Tümü") }), [...ITEM_GROUP_KEYS, 'materials', 'other'].map(k => h('option', { value: k, text: labels[k] })));
   const hideCb = h('input', { type: 'checkbox' }); hideCb.checked = profitState.hideMissing;
   const gatherCb = gatherToggle(() => { if (profitState.rows) { profitState.rows = computeProfitRows(); draw(); } });
   const worldInput = (r) => {
@@ -840,19 +886,33 @@ function openProfitPanel() {
     return inp;
   };
   const draw = () => {
+    pages.replaceChildren();
     if (!profitState.rows) { tableBox.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: uiText("Fiyatları yenile. Üretilebilir ürünler ve malzemeler kontrol edilir.") })); return; }
-    let rows = profitState.rows;
+    const query = search.value.toLowerCase().trim();
+    let rows = profitState.rows.filter(r => (category.value === 'all' || itemGroup(item(r.id)) === category.value) &&
+      (!query || String(item(r.id).name || '').toLowerCase().includes(query) || r.id.includes(query) || String(r.recipe.name || '').toLowerCase().includes(query)));
+    const matching = rows;
     const onMarket = rows.filter(r => r.sell != null);
-    if (profitState.hideMissing) rows = rows.filter(r => r.sell != null && (r.profit != null || r.profitBest != null));
+    // A search shows every match, like the trade list.
+    if (profitState.hideMissing && !query) rows = rows.filter(r => r.sell != null && (r.profit != null || r.profitBest != null));
     const key = profitState.sort;
     const val = (r) => key === 'pct' ? ((r.profit ?? r.profitBest) / ((r.unitBuy ?? r.unitBest) || 1)) : key === 'best' ? r.profitBest : r.profit;
     rows = [...rows].sort((a, b) => (val(b) ?? -Infinity) - (val(a) ?? -Infinity));
     const money = (n, cls) => h('td', { class: `num ${cls || ''}`, text: fmt(n) });
     const pl = (n) => h('td', { class: `num ${n == null ? 'none' : n >= 0 ? 'pos' : 'neg'}`, text: n == null ? '—' : (n >= 0 ? '+' : '') + fmt(n) });
     const th = (t, k) => h('th', { class: k ? `sortable ${profitState.sort === k ? 'on' : ''}` : '', text: k && profitState.sort===k ? t+' ▾' : t, onclick: k ? () => { profitState.sort = k; draw(); } : null });
+    if (!rows.length) {
+      tableBox.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: uiText("Sonuç yok.") }));
+    } else {
+    const pageCount = Math.ceil(rows.length / PROFIT_PAGE);
+    page = Math.min(page, pageCount - 1);
+    if (pageCount > 1) pages.replaceChildren(
+      h('button', { class: 'btn small', text: uiText("‹ Önceki"), disabled: page === 0, onclick: () => { page--; draw(); tableBox.scrollTop = 0; } }),
+      h('span', { text: (page + 1) + ' / ' + pageCount + ' · ' + rows.length + uiText(" sonuç") }),
+      h('button', { class: 'btn small', text: uiText("Sonraki ›"), disabled: page === pageCount - 1, onclick: () => { page++; draw(); tableBox.scrollTop = 0; } }));
     tableBox.replaceChildren(h('table', { class: 'profit' },
-      h('thead', {}, h('tr', {}, th('Item'), th(uiText("Server fiyat")), th(uiText("Server net (%10)")), th(uiText("World fiyat")), th(uiText("World net (%20)")), th(uiText("Sat")), th(uiText("İlan")), th(uiText("Malzeme maliyeti")), th(uiText("Malzemeler nereden")), th(uiText("Kâr / zarar"), 'profit'), th('%', 'pct'), th(uiText("En ucuz yolla maliyet")), th(uiText("En ucuz yolla kâr"), 'best'))),
-      h('tbody', {}, rows.slice(0, 500).flatMap(r => {
+      h('thead', {}, h('tr', {}, th(uiText("Ürün")), th(uiText("Server fiyat")), th(uiText("Server net (%10)")), th(uiText("World fiyat")), th(uiText("World net (%20)")), th(uiText("Sat")), th(uiText("İlan")), th(uiText("Son 24 saat (Local)")), th(uiText("Malzeme maliyeti")), th(uiText("Malzemeler nereden")), th(uiText("Kâr / zarar"), 'profit'), th('%', 'pct'), th(uiText("En ucuz yolla maliyet")), th(uiText("En ucuz yolla kâr"), 'best'))),
+      h('tbody', {}, rows.slice(page * PROFIT_PAGE, page * PROFIT_PAGE + PROFIT_PAGE).flatMap(r => {
         const it = item(r.id);
         const pct = r.profit != null && r.unitBuy ? (r.profit / r.unitBuy) * 100 : null;
         const rk = `${r.id}:${r.recipe.id}`;
@@ -863,14 +923,16 @@ function openProfitPanel() {
           h('td', { class: 'num', onclick: (e) => e.stopPropagation(), title: uiText("World Market fiyatını elle gir (boş bırak = sil)") }, worldInput(r)),
           money(r.wNet, r.sellWhere === 'world' ? 'best-sell' : 'muted'),
           h('td', { class: `num where-${r.sellWhere || ''}`, text: WHERE_TR[r.sellWhere] || '—' }), h('td', { class: 'num muted', text: r.listings ?? '—' }),
+          h('td', { class: 'num small', title: rangeTitle(), text: rangeText(r.id) }),
           r.unitBuy != null ? h('td',{class:'num'},fmt(r.unitBuy),priceFloor(r.unitBuy,r.wPrice,uiText("Minimum satış"))) : h('td', { class: 'num none', text: `${r.missing.length}${uiText(" malzeme markette yok")}` }),
           h('td', { class: 'num muted small', text: fromText(r.from) }),
           pl(r.profit), h('td', { class: `num ${pct == null ? 'none' : pct >= 0 ? 'pos' : 'neg'}`, text: pct == null ? '—' : `${pct.toFixed(1)}%` }),
           h('td',{class:'num'},fmt(r.unitBest),priceFloor(r.unitBest,r.wPrice,uiText("Minimum satış"))), pl(r.profitBest));
         if (!isOpen) return tr;
-        return [tr, h('tr', { class: 'ing-detail' }, h('td', { colspan: '15' }, ingredientBreakdown(r)))];
+        return [tr, h('tr', { class: 'ing-detail' }, h('td', { colspan: '16' }, ingredientBreakdown(r)))];
       }))));
-    const prof = profitState.rows.filter(r => r.profit != null && r.profit > 0).length;
+    }
+    const prof = matching.filter(r => r.profit != null && r.profit > 0).length;
     status.textContent = `${onMarket.length}${uiText(" item markette · ")}${prof}${uiText(" tanesi kârlı · ")}${profitState.at ? new Date(profitState.at).toLocaleTimeString(uiText("tr-TR")) : ''}`;
   };
   const run = async () => {
@@ -894,12 +956,13 @@ function openProfitPanel() {
   hideCb.addEventListener('change', () => { profitState.hideMissing = hideCb.checked; draw(); });
   const srv = state.servers.find(x => String(x.serverId) === String(state.store.settings.serverId));
   modal(`${uiText("Kâr Sıralaması · ")}${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {},
-    h('div', { class: 'row' }, btn,
+    h('div', { class: 'row' }, btn, search, category,
       h('label', { class: 'row' }, hideCb, h('span', { class: 'muted', text: uiText("Sadece hesaplanabilenleri göster") })), gatherCb, h('span', { class: 'grow' }), status),
     h('div', { class: 'small muted', text: uiText("Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatını tablodaki kutuya elle girebilirsin. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.") }),
-    tableBox), []);
+    tableBox, pages), []);
   document.querySelector('.modal').classList.add('wide');
   draw();
+  if (!state.catalog) loadCatalog().then(() => { if (tableBox.isConnected) draw(); });
 }
 
 // ---------- most profitable recipes ----------
@@ -919,6 +982,85 @@ function gatherToggle(onChange) {
   return h('label', { class: 'row', title: uiText("Markette satılmayan toplama malzemelerini (bitki, maden…) kendin topladığını varsayıp maliyetini 0 sayar") }, cb, h('span', { class: 'muted', text: uiText("Toplanan malzemeler bedava") }));
 }
 
+// A sale price far above its 7 day median is usually one overpriced listing nobody buys.
+const SPIKE_RATIO = 2;
+function isPriceSpike(price, median) { return median > 0 && price > median * SPIKE_RATIO; }
+function sellSpike(r) {
+  const m = state.market.get(String(r.id));
+  if (!m) return false;
+  if (r.sellWhere === 'world') return manualWorldPrice(r.id) == null && isPriceSpike(r.sell, m.worldMedian7d);
+  return manualPrice(r.id) == null && isPriceSpike(r.sell, m.median7d);
+}
+
+// Most profitable crafts, one row per item (its best recipe).
+function craftSuggestions(limit) {
+  const rows = computeProfitRows().map(r => {
+    const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
+    return { ...r, top: useBest ? r.profitBest : r.profit, topCost: useBest ? r.unitBest : r.unitBuy, viaBest: useBest };
+  }).filter(r => r.top != null && r.top > 0 && r.sell != null && !sellSpike(r));
+  const byItem = new Map();
+  for (const r of rows) if (!byItem.has(r.id) || byItem.get(r.id).top < r.top) byItem.set(r.id, r);
+  return { top: [...byItem.values()].sort((a, b) => b.top - a.top).slice(0, limit), profitable: byItem.size };
+}
+
+// Best Local -> World resales at the latest prices. Items with a single World listing are skipped:
+// one listing is easy to undercut and often a typo.
+function tradeSuggestions(limit) {
+  const snapshot = savedMarket();
+  if (!snapshot) return [];
+  const out = [];
+  for (const [id, m] of Object.entries(snapshot.prices || {})) {
+    const local = manualPrice(id) ?? m.price, world = manualWorldPrice(id) ?? m.worldPrice;
+    if (local == null || world == null || (m.worldListings ?? 0) < 2) continue;
+    if (manualWorldPrice(id) == null && isPriceSpike(world, m.worldMedian7d)) continue;
+    const it = state.store.items[id] || state.catalog?.get(id) || { id, name: uiText("Ürün #") + id };
+    if (it.tradable === false) continue;
+    const est = CostEngine.tradeEstimate(local, world, null, 1);
+    if (est.profit > 0) out.push({ id, it, local, world, ...est });
+  }
+  return out.sort((a, b) => b.profit - a.profit).slice(0, limit);
+}
+
+// Floating card with 2 trade and 2 craft suggestions, refreshed with the prices.
+const POPUP_COUNT = 2;
+async function showSuggestionPopup() {
+  const box = $('#suggestPopup');
+  if (!useQuest() || !savedMarket()) { box.hidden = true; return; }
+  await loadCatalog();
+  const trades = tradeSuggestions(POPUP_COUNT), crafts = craftSuggestions(POPUP_COUNT).top;
+  if (!trades.length && !crafts.length) { box.hidden = true; return; }
+  const entry = (it, line, onclick) => h('button', { class: 'pop-item', onclick },
+    it.image ? iconEl(it, 'sm') : h('span', { class: 'icon sm' }),
+    h('span', { class: 'pop-main' }, h('span', { class: `grade-${it.grade || ''}`, text: it.name }), h('small', { text: line })));
+  const section = (title, list, empty) => h('div', { class: 'pop-section' }, h('h4', { text: title }),
+    list.length ? list : h('div', { class: 'muted small', text: empty }));
+  box.replaceChildren(
+    h('header', {}, h('strong', { text: uiText("Yeni öneriler · ") + new Date(savedMarket().at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) }),
+      h('button', { class: 'btn ghost small', 'aria-label': uiText("Kapat"), text: '×', onclick: () => { box.hidden = true; } })),
+    section(uiText("Al-Sat"), trades.map(t => entry(t.it,
+      `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ")}${fmt(t.world)} · +${fmt(t.profit)}${range24h(t.id) ? ' · ' + uiText("24s ") + rangeText(t.id) : ''}`,
+      () => { box.hidden = true; openTrades(t.it.name); })), uiText("Şu an kârlı al-sat yok.")),
+    section('Craft', crafts.map(c => entry(item(c.id),
+      `+${fmt(c.top)} · ${uiText("sat: ")}${WHERE_LONG[c.sellWhere] || ''} ${fmt(c.sell)}${c.viaBest ? ' · ' + uiText("en ucuz yol") : ''}`,
+      () => { box.hidden = true; openItem(c.id); })), uiText("Şu an kârlı craft yok.")));
+  box.hidden = false;
+}
+
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
+let autoTimer = null;
+function scheduleAutoRefresh() {
+  clearInterval(autoTimer); autoTimer = null;
+  if (useQuest() && state.store.settings.autoRefresh !== false) autoTimer = setInterval(autoRefresh, AUTO_REFRESH_MS);
+}
+async function autoRefresh() {
+  if (!useQuest() || refreshing) return;
+  try { await refreshAllPrices(); }
+  catch (e) { toast(uiText("Otomatik yenileme başarısız. ") + errText(e), true); return; }
+  if (profitState.rows) updateProfitRows();
+  updatePriceStamp(); renderTree(); renderDetail(); refreshList();
+  await showSuggestionPopup();
+}
+
 async function openSuggest() {
   const body = h('div', { class: 'suggest-grid' }, h('div', { class: 'muted', style: 'padding:20px', text: uiText("Hesaplanıyor…") }));
   const status = h('div', { class: 'small muted' });
@@ -929,16 +1071,10 @@ async function openSuggest() {
   catch (e) { status.textContent = `${uiText("Fiyatlar güncellenemedi (")}${errText(e)}${uiText("), kayıtlı fiyatlar kullanılıyor.")}`; }
   const warning=status.textContent.startsWith(uiText("Fiyatlar güncellenemedi"))?uiText("Güncelleme başarısız · "):'';
   const tax = uiText("Server %10 · World %20");
-  const rows = computeProfitRows().map(r => {
-    const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
-    return { ...r, top: useBest ? r.profitBest : r.profit, topCost: useBest ? r.unitBest : r.unitBuy, viaBest: useBest };
-  }).filter(r => r.top != null && r.top > 0 && r.sell != null);
-  // one row per item (best recipe)
-  const byItem = new Map();
-  for (const r of rows) if (!byItem.has(r.id) || byItem.get(r.id).top < r.top) byItem.set(r.id, r);
-  const top = [...byItem.values()].sort((a, b) => b.top - a.top).slice(0, SUGGESTION_LIMIT);
+  const { top, profitable } = craftSuggestions(SUGGESTION_LIMIT);
+  const byItem = { size: profitable };
   const saved = savedMarket();
-  status.textContent = warning + `${uiText("Tüketim ve malzemeler · vergi ")}${tax} · ${saved ? uiText("fiyatlar ") + new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : uiText("elle girilen fiyatlar")} · ${byItem.size}${uiText(" kârlı ürün bulundu · ")}${top.length}${uiText(" öneri")}`;
+  status.textContent = warning + `${uiText("Bütün craft itemleri · vergi ")}${tax} · ${saved ? uiText("fiyatlar ") + new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : uiText("elle girilen fiyatlar")} · ${byItem.size}${uiText(" kârlı ürün bulundu · ")}${top.length}${uiText(" öneri")}`;
   if (!top.length) {
     const all = computeProfitRows();
     const sellable = new Set(all.filter(r => r.sell != null).map(r => r.id)).size;
@@ -1012,7 +1148,8 @@ async function boot() {
   state.categories = await window.api.listCategories().catch(() => []);
   loadSavedPrices();
   renderAll();
-  if (useQuest()) loadQuest();
+  if (useQuest()) loadQuest().then(() => { if (state.store.settings.autoRefresh !== false) showSuggestionPopup(); });
+  scheduleAutoRefresh();
   $('#regionSelect').addEventListener('change', onServerChange);
   $('#serverSelect').addEventListener('change', onServerChange);
   $('#searchInput').addEventListener('input', onSearchInput);
@@ -1151,10 +1288,11 @@ function saleAdvice(r) {
     h('strong',{text:uiText("Öneri · ")+title}),h('div',{text:reason}));
 }
 
-async function openTrades(){
+async function openTrades(initialQuery=''){
   const server=state.servers.find(x=>String(x.serverId)===String(state.store.settings.serverId));
   const status=h('div',{class:'muted',text:uiText("Fiyatlar kontrol ediliyor…")});
   const search=h('input',{type:'search',placeholder:uiText("Ürün adı veya ID ara"),oninput:draw});
+  if(typeof initialQuery==='string')search.value=initialQuery;
   const groups={Equip_Weapon:uiText("Silahlar"),Equip_Armor:uiText("Zırhlar"),Equip_Accessory:uiText("Aksesuarlar"),Usable_001:uiText("Tüketim"),Usable_Skin:uiText("Görünüm"),Housing:uiText("Ev / Arsa"),Misc_001:uiText("Diğer malzemeler")};
   const category=h('select',{'aria-label':uiText("Kategori"),onchange:draw},
     [uiText("Tümü"),...Object.values(groups),uiText("Üretim Malzemeleri"),uiText("Diğer")].map(text=>h('option',{text,value:text})));
@@ -1181,7 +1319,7 @@ async function openTrades(){
   if(!results.isConnected)return;
   // Keep equipment out of the crafting dictionary and price map.
   const snapshot=savedMarket();
-  const catalog=new Map((await window.api.tradeCatalog()).map(it=>[String(it.id),it]));
+  const catalog=new Map(await loadCatalog());
   if(!results.isConnected)return;
   for(const it of Object.values(state.store.items)){
     const id=String(it.id);
@@ -1239,10 +1377,11 @@ async function openTrades(){
       const tr=h('tr',{},
         h('td',{},h(r.gear?'div':'button',{class:'trade-item'+(r.gear?' gear':''),title:'ID '+r.id,onclick:r.gear?null:()=>{closeModal();openItem(r.id)}},
           r.it.image?iconEl(r.it,'sm'):null,h('span',{},r.it.name,h('small',{text:r.group})))),
-        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt),entry,
+        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt),
+        h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),entry,
         quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt));
       function paint(invalid=false){
-        while(tr.cells.length>4)tr.deleteCell(-1);
+        while(tr.cells.length>5)tr.deleteCell(-1);
         input.classList.toggle('saved',r.paid!=null);
         entry.lastChild.textContent=invalid?uiText("Geçersiz tutar"):r.paid!=null?uiText("Kaydedildi"):r.local!=null?uiText("Local fiyatı"):uiText("Fiyat gir");
         if(invalid){
@@ -1285,7 +1424,7 @@ async function openTrades(){
       h('span',{text:(page+1)+' / '+pageCount+' · '+visible.length+uiText(" sonuç")}),
       h('button',{class:'btn small',text:uiText("Sonraki ›"),disabled:page===pageCount-1,onclick:()=>{page++;draw(true)}}));
     results.scrollTop=0;
-    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Aldığım fiyat"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
+    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Son 24 saat (Local)"),uiText("Aldığım fiyat"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
     results.replaceChildren(h('table',{},
       h('thead',{},h('tr',{},headers.map(text=>h('th',{text})))),
       h('tbody',{},visible.slice(page*100,page*100+100).map(tradeRow))));

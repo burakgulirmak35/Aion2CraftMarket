@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   syncAllItems: () => ipcRenderer.invoke('items:syncAll'),
   onSyncProgress: (cb) => { ipcRenderer.removeAllListeners('items:syncProgress'); ipcRenderer.on('items:syncProgress', (_e, p) => cb(p)); },
   questMarkets: source => ipcRenderer.invoke('price:questMarkets',source),
+  priceRanges: () => ipcRenderer.invoke('price:ranges'),
 
   exportData: () => ipcRenderer.invoke('data:export'),
   importData: () => ipcRenderer.invoke('data:import'),

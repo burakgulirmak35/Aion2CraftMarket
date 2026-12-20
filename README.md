@@ -51,3 +51,13 @@ Malzemeler düğmesi tariflerdeki her malzemenin fiyatını ve hangi pazardan al
 Fiyatları yenile iki pazarı birlikte günceller. Kaynak verisinin zamanını görmek için fiyatın üzerinde bekle.
 Elle girilen tutar ilgili pazarın otomatik fiyatını geçersiz kılar. Boş bırakarak geri al.
 Questlog düğmesindeki Bakarma ilk 50 ayrı bir listedir. Yerel maliyet motoru ham ilan fiyatlarını kullanır.
+
+## 0.9.7 · Otomatik öneriler
+- **Dil:** Üst çubuktaki "Dil seç" ile arayüz Türkçe veya İngilizce olur. Bütün yeni metinler ve hata mesajları iki dilde.
+- **Son 24 saat:** Detay panelinde, Kâr Sıralaması'nda ve Al-Sat Fırsatları'nda itemin son 24 saatteki en düşük ve en yüksek
+  Local fiyatı görünür. Kaynak Aion2.exchange'in saatlik en ucuz ilan kayıtlarıdır (oyun tamamlanan satışları yayınlamıyor).
+- **5 dakikada bir yenileme:** Fiyatlar 5 dakikada bir kendiliğinden yenilenir ve sağ altta 2 al-sat, 2 craft önerisi çıkar.
+  7 günlük ortalamasının iki katından pahalı tek tük ilanlar öneriye alınmaz. Ayarlar'dan kapatılabilir.
+- **Kâr Sıralaması:** Ad/ID araması, kategori seçimi ve sayfalama eklendi. Silah, zırh ve aksesuarlar dahil bütün craft itemleri listelenir.
+- **Kurulum dosyası:** `npm run pack:win`, ardından `installer` klasöründe `build.ps1` ve `verify.ps1`
+  (NSIS `installer/nsis` altında beklenir, git'e girmez).

@@ -313,7 +313,28 @@ const englishLabels = {
   "ilan fiyatları doğrulanamadı": "listing prices could not be verified",
   "Zaten çalışıyor": "Already running",
   "Geçersiz pencere": "Invalid window",
-  "Bakarma tablosu okunamadı.": "Could not read the Bakarma table."
+  "Bakarma tablosu okunamadı.": "Could not read the Bakarma table.",
+  "Son 24 saatte saatlik en ucuz Local ilan fiyatının en düşüğü ve en yükseği (Aion2.exchange). Oyun tamamlanan satışları yayınlamıyor.": "Lowest and highest hourly cheapest Local listing over the last 24 hours (Aion2.exchange). The game does not publish completed sales.",
+  "Son 24 saat · en düşük": "Last 24h · low",
+  "Son 24 saat · en yüksek": "Last 24h · high",
+  "Son 24 saat (Local)": "Last 24h (Local)",
+  "Son 24 saat fiyatları alınamadı.": "Could not fetch the last 24 hours of prices.",
+  "Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster": "Refresh prices every 5 minutes and show 2 trade + 2 craft suggestions",
+  "Yeni öneriler · ": "New suggestions · ",
+  "Al-Sat": "Trades",
+  "Local al ": "Buy Local ",
+  "World sat ": "Sell World ",
+  "Şu an kârlı al-sat yok.": "No profitable trades right now.",
+  "sat: ": "sell on: ",
+  "en ucuz yol": "cheapest route",
+  "Şu an kârlı craft yok.": "No profitable crafts right now.",
+  "Otomatik yenileme başarısız. ": "Automatic refresh failed. ",
+  "Bütün craft itemleri · vergi ": "All craftable items · Fees ",
+  "Çevrimiçi ara": "Search online",
+  "Geçersiz sayfa": "Invalid page",
+  "Aion2.exchange üzerinde bu sunucu bulunamadı.": "This server was not found on Aion2.exchange.",
+  "24s ": "24h ",
+  "Aion2.exchange ilan listesi tamamlanamadı.": "Could not complete the Aion2.exchange listing download."
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';

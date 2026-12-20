@@ -26,6 +26,7 @@ const DEFAULT_STORE = {
     serverId: 1316, // EU Bakarma (Elyos)
     priceSource: 'questlog',
     priceCacheMinutes: 10,
+    autoRefresh: true, // refresh prices every 5 minutes and show suggestions
 
     salesTaxPct: 10,
     worldTaxPct: 20
@@ -218,6 +219,10 @@ function registerIpc() {
     if (store.settings.priceSource !== 'questlog') throw Error('Otomatik fiyatlar kapalı');
     return refreshQuestMarkets(source==='exchange'?'exchange':'questlog');
   });
+  ipcMain.handle('price:ranges', () => {
+    if (store.settings.priceSource !== 'questlog') throw Error('Otomatik fiyatlar kapalı');
+    return refreshPriceRanges();
+  });
 
   ipcMain.handle('data:export', async () => {
     const r = await dialog.showSaveDialog({ defaultPath: 'aion2-tarifler.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
@@ -288,4 +293,21 @@ async function refreshQuestMarkets(source) {
     pendingMarkets.set(key,task);
   }
   return pendingMarkets.get(key);
+}
+
+// 24 hour low/high of the Local price for every item listed in the current snapshot.
+const pendingRanges = new Map();
+function refreshPriceRanges() {
+  const settings = {...store.settings};
+  const key = settings.region + '-' + settings.serverId;
+  if (pendingRanges.has(key)) return pendingRanges.get(key);
+  const prices = store.questPrices?.[key]?.prices || {};
+  const ids = Object.keys(prices).filter(id => prices[id]?.price != null);
+  const task = require('./market').fetchRanges(settings, getJson, ids).then(result => {
+    store.priceRanges = {...store.priceRanges, [key]: result};
+    saveStore();
+    return {ok:true, count:Object.keys(result.ranges).length, at:result.at};
+  }).finally(() => pendingRanges.delete(key));
+  pendingRanges.set(key, task);
+  return task;
 }

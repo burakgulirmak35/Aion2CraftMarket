@@ -1,13 +1,13 @@
 {
   "name": "aion2-craft-market",
   "productName": "Aion2 Craft Market",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "Aion 2 craft ağacı ve market fiyat takip uygulaması",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node test/cost.test.js",
-    "pack:win": "electron-packager . \"Aion2 Craft Market\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/tools"
+    "pack:win": "electron-packager . \"Aion2 Craft Market\" --platform=win32 --arch=x64 --asar --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/tools --ignore=^/installer"
   },
   "author": "Burak",
   "license": "UNLICENSED",

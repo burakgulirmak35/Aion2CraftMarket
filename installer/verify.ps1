@@ -1,8 +1,8 @@
 $ErrorActionPreference='Stop'
-$name='Aion2CraftMarket-Setup-0.9.6-x64.exe'
+$name='Aion2CraftMarket-Setup-0.9.7-x64.exe'
 $exe=Join-Path $PWD $name
-$test=Join-Path $PWD 'install-test-096'
-$root=(Resolve-Path '../Quest').Path
+$test=Join-Path $PWD 'install-test-097'
+$root=(Resolve-Path '../dist/Aion2 Craft Market-win32-x64').Path
 if(Test-Path -LiteralPath $test){throw 'Test path already exists'}
 $p=Start-Process -FilePath $exe -ArgumentList "/S /D=$test" -PassThru -WindowStyle Hidden -Wait
 if($p.ExitCode -ne 0){throw "Installer returned $($p.ExitCode)"}

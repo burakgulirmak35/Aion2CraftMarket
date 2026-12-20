@@ -4,21 +4,21 @@
 !define APP "Aion2 Craft Market"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aion2CraftMarket"
 !define DEST "$LOCALAPPDATA\Programs\Aion2 Craft Market"
-Name "${APP} 0.9.6"
-OutFile "Aion2CraftMarket-Setup-0.9.6-x64.exe"
+Name "${APP} 0.9.7"
+OutFile "Aion2CraftMarket-Setup-0.9.7-x64.exe"
 InstallDir "${DEST}"
 RequestExecutionLevel user
 SetCompressor zlib
 
-BrandingText "Aion2 Craft Market  ·  0.9.6"
-VIProductVersion "0.9.6.0"
+BrandingText "Aion2 Craft Market  ·  0.9.7"
+VIProductVersion "0.9.7.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Kurulum"
-VIAddVersionKey "FileVersion" "0.9.6"
+VIAddVersionKey "FileVersion" "0.9.7"
 VIAddVersionKey "LegalCopyright" "Burak"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Aion2 Craft Market kurulumu"
-!define MUI_WELCOMEPAGE_TEXT "Sürüm 0.9.6 · Windows 64 bit$\r$\n$\r$\nUygulama bu Windows hesabına kurulacak. Masaüstüne ve Başlat menüsüne birer kısayol eklenecek.$\r$\n$\r$\nKuruluma başlamadan önce Aion2 Craft Market açıksa kapatın."
+!define MUI_WELCOMEPAGE_TEXT "Sürüm 0.9.7 · Windows 64 bit$\r$\n$\r$\nUygulama bu Windows hesabına kurulacak. Masaüstüne ve Başlat menüsüne birer kısayol eklenecek.$\r$\n$\r$\nKuruluma başlamadan önce Aion2 Craft Market açıksa kapatın."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}.exe"
@@ -43,7 +43,7 @@ Section
  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${APP}.exe"
  CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.9.6"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.9.7"
  WriteRegStr HKCU "${KEY}" "Publisher" "Burak"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${APP}.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Kaldir.exe"'
