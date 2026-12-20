@@ -392,3 +392,9 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .shop-table .recipeLink { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
 .shop-table .recipeLink:hover { text-decoration: underline; }
 .chart-tip .legend.local { color: #7aa7ff; } .chart-tip .legend.world { color: #e0a8ff; }
+.welcome-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 14, .45); transition: opacity .25s; }
+.welcome-backdrop.hide { opacity: 0; }
+.welcome-card { display: flex; gap: 14px; align-items: flex-start; max-width: 420px; padding: 18px 20px; background: var(--panel); border: 1px solid #3d5a8f; border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+.welcome-card img { border-radius: 50%; flex: none; }
+.welcome-card strong { font-size: 16px; }
+.welcome-card p { margin: 6px 0 12px; color: var(--text); }

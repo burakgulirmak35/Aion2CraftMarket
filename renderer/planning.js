@@ -509,3 +509,18 @@ $('#shoppingBtn').addEventListener('click', openShopping);
 $('#alertsBtn').addEventListener('click', openAlerts);
 $('#ledgerBtn').addEventListener('click', () => openLedger());
 $('#watchBtn').addEventListener('click', () => openWatch());
+
+// ---------- welcome card at start ----------
+function showWelcome() {
+  const card = h('div', { class: 'welcome-card', role: 'dialog', 'aria-labelledby': 'welcome-title' },
+    h('img', { src: 'burak-avatar.jpg', width: '56', height: '56', alt: '' }),
+    h('div', {},
+      h('strong', { id: 'welcome-title', text: uiText("Merhaba! 👋") }),
+      h('p', { text: uiText("Bu uygulamayı Burak Gülırmak yaptı. Bol kazançlı craftlar ve al-satlar diler!") }),
+      h('button', { class: 'btn primary small', text: uiText("Başlayalım"), onclick: () => close() })));
+  const back = h('div', { class: 'welcome-backdrop', onmousedown: (e) => { if (e.target === back) close(); } }, card);
+  const close = () => { back.classList.add('hide'); setTimeout(() => back.remove(), 250); };
+  document.body.append(back);
+  setTimeout(close, 8000);
+}
+showWelcome();

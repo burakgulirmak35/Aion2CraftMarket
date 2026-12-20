@@ -52,6 +52,10 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.11.1 · Karşılama kartı
+
+- Uygulama açılırken Burak Gülırmak'tan bir merhaba kartı çıkar (8 saniye sonra ya da tıklayınca kapanır).
+
 ## 0.11.0 · Planlama araçları
 
 - **Alışveriş listesi (🛒):** Craft edeceğin ürünleri ve adetlerini ekle. Bütün malzemeler, adetler, nereden alınacağı (Server, World, NPC) ve toplam maliyet tek listede çıkar. Daha ucuzsa alt malzemeler de craft edilir ve craft sırası gösterilir. Aldıklarını işaretle, istersen kâr takibine alış olarak yaz.
