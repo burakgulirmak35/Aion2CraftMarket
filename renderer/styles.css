@@ -263,12 +263,6 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .trade-results th{z-index:1}
 .trade-results th,.trade-results td{padding:9px 7px}
 .trade-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}.trade-pages:empty{display:none}.trade-pages button:disabled{opacity:.45;cursor:default}
-#languages{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:290px}
-#languages::backdrop{background:#080f1c99}
-#languages header{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:8px}
-#languages button[lang]{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 14px}
-#languages [aria-pressed=true]{border-color:var(--accent);color:#a5d3ff;background:#1c3552}
-#languages [aria-pressed=true]::after{content:'✓';float:right}
 @media(max-width:1450px){
   .topbar{display:grid;grid-template-columns:1fr auto;grid-template-rows:repeat(3,1fr);height:132px;gap:4px 8px}
   .brand{grid-area:1/1}

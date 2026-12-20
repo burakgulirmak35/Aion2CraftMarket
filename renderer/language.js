@@ -155,6 +155,8 @@ const englishLabels = {
   "Sadece hesaplanabilenleri göster": "Only show complete calculations",
   "Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatını tablodaki kutuya elle girebilirsin. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.": "Minimum price is the first whole Kina amount that covers unit cost and yields a profit after fees. * The Local minimum exceeds the World listing. If World is cheaper, only World sales count. Otherwise, the higher net proceeds after Local (10%) or World (20%) fees are used. Enter a World price to override the listing. Material costs use the cheapest market or NPC offer. The cheapest route also considers crafting ingredients. Combo and Splendent chances are excluded.",
   "Markette satılmayan toplama malzemelerini (bitki, maden…) kendin topladığını varsayıp maliyetini 0 sayar": "Count unlisted gatherable materials as free when you gather them yourself",
+  "Silah ve ekipmanları dahil et": "Include weapons and gear",
+  "Ekipman hariç · vergi ": "Excluding gear · tax ",
   "Toplanan malzemeler bedava": "Gather materials for free",
   "Hesaplanıyor…": "Calculating…",
   "En kârlı ürünler · İlk ": "Most profitable items · Top ",
@@ -276,7 +278,7 @@ const englishLabels = {
   "Alış × ": "Cost × ",
   "World kâr × ": "World profit × ",
   "Vergi (%20)": "Fee (20%)",
-  "Dil seç": "Choose language",
+  "Arayüz dili": "Interface language",
   "Bölge": "Region",
   "Local ve World fiyatlarını Questlog’dan al": "Fetch Local and World prices from Questlog",
   "⟳ Questlog’dan al": "⟳ Fetch from Questlog",
@@ -363,27 +365,18 @@ for(const el of document.body.querySelectorAll('*:not(script)')){
     if(Object.hasOwn(englishLabels,key))staticLabels.push(()=>{node.data=raw.replace(key,uiText(key));});
   }
 }
-const languageDialog=document.getElementById('languages');
 function applyLanguage(){
   document.documentElement.lang=uiLanguage;
   staticLabels.forEach(update=>update());
-  for(const option of languageDialog.querySelectorAll('button[lang]')){
-    option.setAttribute('aria-pressed',String(option.value===uiLanguage));
-  }
 }
-document.getElementById('languageBtn').addEventListener('click',()=>{
-  languageDialog.returnValue='';
-  languageDialog.showModal();
-  languageDialog.querySelector('[aria-pressed="true"]').focus();
-});
-languageDialog.querySelector('form').addEventListener('submit',event=>{
-  event.preventDefault();
-  const next=event.submitter?.value;
-  languageDialog.close();
+function setLanguage(next){
   if(!['tr','en'].includes(next)||next===uiLanguage)return;
-  uiLanguage=next;
   localStorage.setItem('uiLanguage',next);
+  uiLanguage=next;
   applyLanguage();
-  languageChanged();
-});
+  refreshLabels();
+  $('#toast').classList.remove('show');
+  $('#syncStatus').textContent='';
+  $('#searchInput').placeholder=uiText('Ürün veya malzeme ara');
+}
 applyLanguage();

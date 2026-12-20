@@ -80,6 +80,7 @@ function savedMarket() {
 }
 function sourceKey(){return serverKey() + ':' + state.store.settings.priceSource}
 function resetMarket(){
+  $('#suggestPopup').hidden = true;
   state.market.clear();
   profitState.rows=null; profitState.at=null; profitState.open.clear();
   loadSavedPrices();
@@ -643,6 +644,10 @@ function openSourceEditor(itemId) {
 
 function openSettings() {
   const s = state.store.settings;
+  const language = h('select', {},
+    h('option', { value: 'tr', lang: 'tr', text: 'Türkçe' }),
+    h('option', { value: 'en', lang: 'en', text: 'English' }));
+  language.value = uiLanguage;
   const loc = h('select', {}, [['en-US', 'English'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['pt-BR', 'Português'], ['ja-JP', '日本語'], ['ko-KR', '한국어']].map(([v, t]) => h('option', { value: v, text: t })));
   loc.value = s.locale;
   const src = h('select', {}, h('option',{value:'questlog',text:uiText("Elle giriş + çevrimiçi fiyatlar")}), h('option', { value: 'manual', text: uiText("Sadece elle giriş") }));
@@ -651,6 +656,7 @@ function openSettings() {
   const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
   const auto = h('input', { type: 'checkbox' }); auto.checked = s.autoRefresh !== false;
   modal(uiText("Ayarlar"), h('div', {},
+    h('label', { class: 'field' }, h('span', { text: uiText("Arayüz dili") }), language),
     h('label', { class: 'field' }, h('span', { text: uiText("Item dili (resmi Aion 2 sözlüğü)") }), loc),
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat kaynağı") }), src),
 
@@ -661,10 +667,10 @@ function openSettings() {
     h('div', { class: 'small muted', text: uiText("Üst çubuktan Local kaynağını seçebilirsin. World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
     await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked } });
+    setLanguage(language.value);
     scheduleAutoRefresh();
-    if (!auto.checked || !useQuest()) $('#suggestPopup').hidden = true;
 
-    resetMarket(); closeModal(); renderAll();
+    resetMarket(); closeModal(); renderAll(); refreshList();
     if (useQuest()) loadQuest();
   } })]);
 }
@@ -701,7 +707,7 @@ async function refreshFrom(source){
 let refreshing=null;
 function refreshAllPrices(source=savedMarket()?.source||'questlog'){
   if(refreshing && refreshing.key===sourceKey())return refreshing.promise;
-  const controls=['#languageBtn','#refreshPricesBtn','#exchangeBtn','#regionSelect','#serverSelect','#settingsBtn'].map($);
+  const controls=['#refreshPricesBtn','#exchangeBtn','#regionSelect','#serverSelect','#settingsBtn'].map($);
   controls.forEach(c=>c.disabled=true);
   const request={key:sourceKey()};
   refreshing=request;
@@ -961,6 +967,17 @@ function openProfitPanel() {
     h('div', { class: 'small muted', text: uiText("Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatını tablodaki kutuya elle girebilirsin. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.") }),
     tableBox, pages), []);
   document.querySelector('.modal').classList.add('wide');
+  tableBox.addEventListener('pricesupdated', () => {
+    const redraw = () => {
+      if (!tableBox.isConnected) return;
+      const top = tableBox.scrollTop;
+      draw();
+      tableBox.scrollTop = top;
+    };
+    const editing = tableBox.querySelector('.world-in:focus');
+    if (editing) editing.addEventListener('blur', redraw, { once: true });
+    else redraw();
+  });
   draw();
   if (!state.catalog) loadCatalog().then(() => { if (tableBox.isConnected) draw(); });
 }
@@ -992,9 +1009,36 @@ function sellSpike(r) {
   return manualPrice(r.id) == null && isPriceSpike(r.sell, m.median7d);
 }
 
+function includeGear() { return state.store.settings.suggestGear !== false; }
+function allowedSuggestion(id) {
+  if (includeGear()) return true;
+  const category = item(id).cat1 || state.catalog?.get(String(id))?.cat1;
+  // Some offline recipes have no catalog entry. Their IDs encode the equipment type.
+  return category ? !['Equip_Weapon', 'Equip_Armor', 'Equip_Accessory'].includes(category)
+    : !/^(11|21|31)\d{7}$/.test(String(id));
+}
+
+function gearToggle(onChange) {
+  const cb = h('input', { type: 'checkbox' });
+  cb.checked = includeGear();
+  cb.addEventListener('change', async () => {
+    cb.disabled = true;
+    try {
+      await patch({ settings: { suggestGear: cb.checked } });
+    } catch (e) {
+      cb.checked = includeGear();
+      toast(errText(e), true);
+      return;
+    } finally { cb.disabled = false; }
+    if (cb.isConnected) onChange();
+    if (!$('#suggestPopup').hidden) showSuggestionPopup();
+  });
+  return h('label', { class: 'row' }, cb, h('span', { class: 'muted', text: uiText("Silah ve ekipmanları dahil et") }));
+}
+
 // Most profitable crafts, one row per item (its best recipe).
-function craftSuggestions(limit) {
-  const rows = computeProfitRows().map(r => {
+function craftSuggestions(limit, profits = computeProfitRows()) {
+  const rows = profits.filter(r => allowedSuggestion(r.id)).map(r => {
     const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
     return { ...r, top: useBest ? r.profitBest : r.profit, topCost: useBest ? r.unitBest : r.unitBuy, viaBest: useBest };
   }).filter(r => r.top != null && r.top > 0 && r.sell != null && !sellSpike(r));
@@ -1014,7 +1058,7 @@ function tradeSuggestions(limit) {
     if (local == null || world == null || (m.worldListings ?? 0) < 2) continue;
     if (manualWorldPrice(id) == null && isPriceSpike(world, m.worldMedian7d)) continue;
     const it = state.store.items[id] || state.catalog?.get(id) || { id, name: uiText("Ürün #") + id };
-    if (it.tradable === false) continue;
+    if (it.tradable === false || !allowedSuggestion(id)) continue;
     const est = CostEngine.tradeEstimate(local, world, null, 1);
     if (est.profit > 0) out.push({ id, it, local, world, ...est });
   }
@@ -1023,11 +1067,13 @@ function tradeSuggestions(limit) {
 
 // Floating card with 2 trade and 2 craft suggestions, refreshed with the prices.
 const POPUP_COUNT = 2;
-async function showSuggestionPopup() {
+async function showSuggestionPopup(profits) {
   const box = $('#suggestPopup');
   if (!useQuest() || !savedMarket()) { box.hidden = true; return; }
+  const snapshot = savedMarket();
   await loadCatalog();
-  const trades = tradeSuggestions(POPUP_COUNT), crafts = craftSuggestions(POPUP_COUNT).top;
+  if (!useQuest() || savedMarket() !== snapshot || state.store.settings.autoRefresh === false) return;
+  const trades = tradeSuggestions(POPUP_COUNT), crafts = craftSuggestions(POPUP_COUNT, profits).top;
   if (!trades.length && !crafts.length) { box.hidden = true; return; }
   const entry = (it, line, onclick) => h('button', { class: 'pop-item', onclick },
     it.image ? iconEl(it, 'sm') : h('span', { class: 'icon sm' }),
@@ -1056,27 +1102,37 @@ async function autoRefresh() {
   if (!useQuest() || refreshing) return;
   try { await refreshAllPrices(); }
   catch (e) { toast(uiText("Otomatik yenileme başarısız. ") + errText(e), true); return; }
-  if (profitState.rows) updateProfitRows();
+  updateProfitRows();
+  document.querySelector('.profit-table-wrap')?.dispatchEvent(new Event('pricesupdated'));
   updatePriceStamp(); renderTree(); renderDetail(); refreshList();
-  await showSuggestionPopup();
+  await showSuggestionPopup(profitState.rows);
 }
 
 async function openSuggest() {
   const body = h('div', { class: 'suggest-grid' }, h('div', { class: 'muted', style: 'padding:20px', text: uiText("Hesaplanıyor…") }));
   const status = h('div', { class: 'small muted' });
   const srv = state.servers.find(x => String(x.serverId) === String(state.store.settings.serverId));
-  modal(`${uiText("En kârlı ürünler · İlk ")}${SUGGESTION_LIMIT} · ${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {}, h('div', { class: 'row' }, gatherToggle(() => openSuggest()), h('span', { class: 'grow' })), status, body), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  modal(`${uiText("En kârlı ürünler · İlk ")}${SUGGESTION_LIMIT} · ${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {}, h('div', { class: 'row' }, gatherToggle(draw), gearToggle(draw), h('span', { class: 'grow' })), status, body), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
   document.querySelector('.modal').classList.add('wide');
-  try { await ensureFreshPrices(); }
+  let warning = "";
+  try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
   catch (e) { status.textContent = `${uiText("Fiyatlar güncellenemedi (")}${errText(e)}${uiText("), kayıtlı fiyatlar kullanılıyor.")}`; }
-  const warning=status.textContent.startsWith(uiText("Fiyatlar güncellenemedi"))?uiText("Güncelleme başarısız · "):'';
+  warning = status.textContent ? uiText("Güncelleme başarısız · ") : '';
+  draw();
+  function draw() {
+    if (!body.isConnected) return;
+    renderSuggestions(body, status, warning);
+  }
+}
+
+function renderSuggestions(body, status, warning) {
   const tax = uiText("Server %10 · World %20");
   const { top, profitable } = craftSuggestions(SUGGESTION_LIMIT);
   const byItem = { size: profitable };
   const saved = savedMarket();
-  status.textContent = warning + `${uiText("Bütün craft itemleri · vergi ")}${tax} · ${saved ? uiText("fiyatlar ") + new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : uiText("elle girilen fiyatlar")} · ${byItem.size}${uiText(" kârlı ürün bulundu · ")}${top.length}${uiText(" öneri")}`;
+  status.textContent = warning + `${uiText(includeGear() ? "Bütün craft itemleri · vergi " : "Ekipman hariç · vergi ")}${tax} · ${saved ? uiText("fiyatlar ") + new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : uiText("elle girilen fiyatlar")} · ${byItem.size}${uiText(" kârlı ürün bulundu · ")}${top.length}${uiText(" öneri")}`;
   if (!top.length) {
-    const all = computeProfitRows();
+    const all = computeProfitRows().filter(r => allowedSuggestion(r.id));
     const sellable = new Set(all.filter(r => r.sell != null).map(r => r.id)).size;
     const calc = new Set(all.filter(r => r.profit != null || r.profitBest != null).map(r => r.id)).size;
     body.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: `${uiText("Şu an kârlı bir item bulunamadı. Markette satış fiyatı olan ")}${sellable}${uiText(" craft item'ından ")}${calc}${uiText(" tanesinin bütün malzeme fiyatları biliniyor, hepsi zararda. Eksik malzemelerin fiyatını elle girebilir ya da \"Toplanan malzemeler bedava\"yı açabilirsin.")}` }));
@@ -1134,14 +1190,6 @@ function updatePriceStamp() {
 function renderAll() { renderServerSelect(); updatePriceStamp(); renderCatTree(); renderTree(); renderDetail(); }
 
 // ---------- boot ----------
-function languageChanged(){
-  refreshLabels();
-  if(!state.store)return;
-  $('#toast').classList.remove('show');
-  $('#syncStatus').textContent='';
-  $('#searchInput').placeholder=uiText('Ürün veya malzeme ara');
-  renderAll();refreshList();
-}
 async function boot() {
   state.store = await window.api.getStore();
   state.servers = await window.api.listServers(state.store.settings.region).catch(() => []);
