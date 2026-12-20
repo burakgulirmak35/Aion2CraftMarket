@@ -52,6 +52,11 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.10.2 · Craft ağacında zoom
+
+- Ctrl + fare tekerleği imlecin olduğu yere yakınlaştırır/uzaklaştırır (%30 – %200). Ctrl + / Ctrl − / Ctrl 0 klavyeden de çalışır.
+- Sağ alttaki çubukta −, %100 (sıfırla), + ve ⤢ (ağacı ekrana sığdır) düğmeleri var. Seçilen zoom kaydedilir.
+
 ## 0.10.0 · Morph ve olası RMT
 - **Morph önerisi:** Craft ağacında morph yolları itemin sağında oklarla açılır (0.10.1), detay panelinde özet kart çıkar: "Doğrudan Targena al" ya da
   "Fresh Targena al ve Morph yap". Adet başı fiyatlar karşılaştırılır (1 Fresh Targena → 3 Targena gibi), fiyat eksikse de kart görünür.

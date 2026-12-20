@@ -32,6 +32,18 @@ app.on('browser-window-created',(_,win)=>{
       assert(cards.some(c=>c.includes('Doğrudan al: 299 daha ucuz')),'Odyle route is worse');
       assert(cards.some(c=>c.includes('Fine Odyle al, çevir')&&c.includes('karşılaştırma yapılamadı')),'missing price');
       assert.equal(await js("document.querySelectorAll('#tree .morph-hint').length"),0,'no text block under the card');
+      // zoom: edge coordinates stay the same at any zoom level, and the level is clamped
+      const edgesAt=async z=>{await js(`setTreeZoom(${z});`);await new Promise(r=>setTimeout(r,120));return js("[...document.querySelectorAll('#edges path:not([fill])')].map(p=>p.getAttribute('d')).join('|')");};
+      const e1=await edgesAt(1),e15=await edgesAt(1.5),e05=await edgesAt(0.5);
+      const nums=d=>d.match(/-?\d+(\.\d+)?/g).map(Number);
+      // text metrics shift a few pixels between zoom levels, so allow a small tolerance
+      const close=(a,b)=>{const x=nums(a),y=nums(b);return x.length===y.length&&x.every((v,i)=>Math.abs(v-y[i])<Math.max(2,Math.abs(v)*0.1))};
+      assert(e1.length>0&&close(e1,e15)&&close(e1,e05),'edges follow the cards when zoomed');
+      assert.equal(await js("document.getElementById('zoomReset').textContent"),'50%');
+      await js('setTreeZoom(9)');assert.equal(await js('treeZoom()'),2);
+      await js('setTreeZoom(0.01)');assert.equal(await js('treeZoom()'),0.3);
+      await js('setTreeZoom(1)');
+      console.log('zoom ok');
       // the detail panel keeps the summary
       assert.match(await js("document.querySelector('#detail .morph-hint')?.innerText||''"),/Fresh Targena al ve Morph yap/);
       await js('openItem("510126003")');

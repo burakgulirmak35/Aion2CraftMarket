@@ -46,8 +46,13 @@ select:focus, input:focus { border-color: var(--accent); }
 .bgrade-Common { border-color: #5c6270 !important; } .bgrade-Rare { border-color: #2f7d45 !important; } .bgrade-Legend { border-color: #2a62a6 !important; }
 .bgrade-Unique { border-color: #9a7a22 !important; } .bgrade-Epic { border-color: #8d45a3 !important; }
 
+.canvas-area { flex: 1; position: relative; display: flex; min-width: 0; }
 .canvas-wrap { flex: 1; position: relative; overflow: auto; background: radial-gradient(circle at 1px 1px, #1b2335 1px, transparent 0) 0 0/22px 22px; cursor: grab; }
 .canvas-wrap.dragging { cursor: grabbing; user-select: none; }
+.zoom-bar { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; }
+.zoom-bar button { min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+.zoom-bar button:hover { background: #1b2335; }
+.zoom-bar .zoom-level { min-width: 54px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .canvas { position: relative; display: inline-block; min-width: 100%; min-height: 100%; padding: 40px; }
 .edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .edges path { fill: none; stroke: #4a5a80; stroke-width: 2; }

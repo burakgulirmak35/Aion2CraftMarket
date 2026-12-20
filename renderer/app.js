@@ -547,9 +547,12 @@ function renderTree() {
 function drawEdges() {
   const svg = $('#edges');
   const canvas = $('#canvas');
+  // shrink the old svg first, or its size feeds back into the canvas size after a zoom change
+  svg.setAttribute('width', 0); svg.setAttribute('height', 0);
   const base = canvas.getBoundingClientRect();
-  svg.setAttribute('width', canvas.scrollWidth);
-  svg.setAttribute('height', canvas.scrollHeight);
+  const z = treeZoom();
+  svg.setAttribute('width', Math.max(canvas.scrollWidth, Math.ceil(base.width / z)));
+  svg.setAttribute('height', Math.max(canvas.scrollHeight, Math.ceil(base.height / z)));
   const NS = 'http://www.w3.org/2000/svg';
   const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   const defs = mk('defs', {});
@@ -561,8 +564,8 @@ function drawEdges() {
   const nodes = [defs];
   for (const e of edges) {
     const a = e.from.getBoundingClientRect(), b = e.to.getBoundingClientRect();
-    const x1 = a.right - base.left + 13, y1 = a.top + a.height / 2 - base.top;
-    const x2 = b.left - base.left - 2, y2 = b.top + b.height / 2 - base.top;
+    const x1 = (a.right - base.left) / z + 13, y1 = (a.top + a.height / 2 - base.top) / z;
+    const x2 = (b.left - base.left) / z - 2, y2 = (b.top + b.height / 2 - base.top) / z;
     const dx = Math.max(30, (x2 - x1) / 2);
     const p = mk('path', { d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`, class: e.best ? 'best' : '', 'marker-end': `url(#${e.best ? 'arrowBest' : 'arrow'})` });
     if (e.dashed) p.setAttribute('stroke-dasharray', '5 5');
@@ -787,6 +790,62 @@ function openSettings() {
     resetMarket(); closeModal(); renderAll(); refreshList();
     if (useQuest()) loadQuest();
   } })]);
+}
+
+// ---------- canvas zoom ----------
+const ZOOM_MIN = 0.3, ZOOM_MAX = 2, ZOOM_KEY = 'treeZoom';
+let zoomLevel = (() => { const v = Number(localStorage.getItem(ZOOM_KEY)); return v >= ZOOM_MIN && v <= ZOOM_MAX ? v : 1; })();
+function treeZoom() { return zoomLevel; }
+// Sets the zoom; (cx, cy) is a point in the wrap's viewport that stays under the cursor.
+function setTreeZoom(next, cx, cy) {
+  const wrap = $('#canvasWrap'), canvas = $('#canvas');
+  next = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) * 100) / 100;
+  const prev = zoomLevel;
+  if (cx == null) { cx = wrap.clientWidth / 2; cy = wrap.clientHeight / 2; }
+  const ax = (wrap.scrollLeft + cx) / prev, ay = (wrap.scrollTop + cy) / prev;
+  zoomLevel = next;
+  canvas.style.zoom = next === 1 ? '' : String(next);
+  // keep the zoomed canvas exactly as large as the view, so zooming in on a small tree adds no empty scroll area
+  sizeCanvasToView();
+  wrap.scrollLeft = ax * next - cx;
+  wrap.scrollTop = ay * next - cy;
+  localStorage.setItem(ZOOM_KEY, String(next));
+  const lvl = $('#zoomReset'); if (lvl) lvl.textContent = Math.round(next * 100) + '%';
+  requestAnimationFrame(drawEdges);
+}
+function sizeCanvasToView() {
+  const wrap = $('#canvasWrap'), canvas = $('#canvas');
+  if (zoomLevel === 1) { canvas.style.minWidth = canvas.style.minHeight = ''; return; }
+  canvas.style.minWidth = (wrap.clientWidth / zoomLevel) + 'px';
+  canvas.style.minHeight = (wrap.clientHeight / zoomLevel) + 'px';
+}
+function fitTreeZoom() {
+  const wrap = $('#canvasWrap'), canvas = $('#canvas');
+  const r = canvas.getBoundingClientRect();
+  const w = r.width / zoomLevel, hgt = r.height / zoomLevel;
+  if (!w || !hgt) return;
+  setTreeZoom(Math.min(1, wrap.clientWidth / w, wrap.clientHeight / hgt));
+  wrap.scrollTo({ left: 0, top: 0 });
+}
+function enableZoom() {
+  const wrap = $('#canvasWrap');
+  setTreeZoom(zoomLevel, 0, 0);
+  wrap.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    setTreeZoom(zoomLevel * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  $('#zoomIn').addEventListener('click', () => setTreeZoom(zoomLevel + 0.1));
+  $('#zoomOut').addEventListener('click', () => setTreeZoom(zoomLevel - 0.1));
+  $('#zoomReset').addEventListener('click', () => setTreeZoom(1));
+  $('#zoomFit').addEventListener('click', fitTreeZoom);
+  document.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey || e.target.closest('input,textarea,select')) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); setTreeZoom(zoomLevel + 0.1); }
+    else if (e.key === '-') { e.preventDefault(); setTreeZoom(zoomLevel - 0.1); }
+    else if (e.key === '0') { e.preventDefault(); setTreeZoom(1); }
+  });
 }
 
 // ---------- canvas drag-to-pan ----------
@@ -1334,9 +1393,10 @@ async function boot() {
   });
   $('#exportBtn').addEventListener('click', async () => { const p = await window.api.exportData(); if (p) toast(uiText("Dışa aktarıldı")); });
   $('#importBtn').addEventListener('click', async () => { const s = await window.api.importData(); if (s) { state.store = s; renderAll(); toast(uiText("İçe aktarıldı")); } });
-  window.addEventListener('resize', () => requestAnimationFrame(drawEdges));
+  window.addEventListener('resize', () => { sizeCanvasToView(); requestAnimationFrame(drawEdges); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
   enablePan();
+  enableZoom();
   setTab('cats');
   runItemSync(false);
 }

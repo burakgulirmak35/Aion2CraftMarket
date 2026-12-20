@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.10.1</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.10.2</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -58,6 +58,7 @@
       </div>
     </aside>
 
+    <div class="canvas-area">
     <main class="canvas-wrap" id="canvasWrap">
       <div id="emptyState" class="empty-state">
         <div class="empty-icon">⚗</div>
@@ -69,6 +70,13 @@
         <div id="tree" class="tree"></div>
       </div>
     </main>
+    <div class="zoom-bar" id="zoomBar">
+      <button id="zoomOut" title="Uzaklaştır (Ctrl + tekerlek)">−</button>
+      <button id="zoomReset" class="zoom-level" title="%100 boyuta dön (Ctrl+0)">100%</button>
+      <button id="zoomIn" title="Yakınlaştır (Ctrl + tekerlek)">+</button>
+      <button id="zoomFit" title="Ağacı ekrana sığdır">⤢</button>
+    </div>
+    </div>
 
     <aside class="detail" id="detail"></aside>
   </div>
