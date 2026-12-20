@@ -617,20 +617,3 @@ $('#alertsBtn').addEventListener('click', openAlerts);
 $('#ledgerBtn').addEventListener('click', () => openLedger());
 $('#watchAdd').addEventListener('click', openWatchPicker);
 
-// ---------- welcome card at start ----------
-// The app stays locked until "Thank you!" is pressed (Burak's request).
-function showWelcome() {
-  const btn = h('button', { class: 'btn primary welcome-btn', text: 'Thank you!', onclick: () => close() });
-  const card = h('div', { class: 'welcome-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'welcome-title' },
-    h('img', { src: 'burak-avatar.jpg', width: '120', height: '120', alt: '' }),
-    h('strong', { id: 'welcome-title', text: uiText("Merhaba! 👋") }),
-    h('p', { text: uiText("Bu uygulamayı Burak Gülırmak yaptı. Bol kazançlı craftlar ve al-satlar diler!") }),
-    btn);
-  const back = h('div', { class: 'welcome-backdrop' }, card);
-  const block = (e) => { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); btn.focus(); } };
-  const close = () => { document.removeEventListener('keydown', block, true); back.classList.add('hide'); setTimeout(() => back.remove(), 250); };
-  document.addEventListener('keydown', block, true);
-  document.body.append(back);
-  btn.focus();
-}
-showWelcome();

@@ -49,8 +49,8 @@ app.on('browser-window-created',(_,win)=>{
       await js("savedMarket().prices['610670042'].worldPrice=4900;checkWatch(['610670042'])");
       assert.match(await js("document.querySelector('[data-key^=watch]').dataset.key"), /:world$/);
       await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload()});
-      await wait("document.querySelectorAll('.watch-chip').length===2 && !!document.querySelector('.welcome-btn')");
-      await js("document.querySelector('.welcome-btn').click();document.querySelector('.watch-remove').click();document.querySelector('.watch-remove').click()");
+      await wait("document.querySelectorAll('.watch-chip').length===2");
+      await js("document.querySelector('.watch-remove').click();document.querySelector('.watch-remove').click()");
       assert.equal(await js("localStorage.getItem('marketWatch.items')"),'[]');
       assert.equal(await js("document.querySelectorAll('.watch-chip').length"),0);
       assert.equal(await js("!!document.getElementById('watchAdd')"),true);

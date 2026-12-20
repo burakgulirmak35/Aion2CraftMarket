@@ -422,13 +422,6 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .shop-table .recipeLink { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
 .shop-table .recipeLink:hover { text-decoration: underline; }
 .chart-tip .legend.local { color: #7aa7ff; } .chart-tip .legend.world { color: #e0a8ff; }
-.welcome-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 14, .82); backdrop-filter: blur(3px); transition: opacity .25s; }
-.welcome-backdrop.hide { opacity: 0; }
-.welcome-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; width: min(560px, 90vw); padding: 36px 40px 32px; background: var(--panel); border: 1px solid #3d5a8f; border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
-.welcome-card img { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--accent); }
-.welcome-card strong { font-size: 28px; }
-.welcome-card p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--text); }
-.welcome-btn { margin-top: 8px; font-size: 17px; padding: 10px 34px; border-radius: 10px; }
 
 #goalBtn { position:relative; isolation:isolate; flex:none; margin:9px 10px 0; padding:9px 12px; overflow:hidden;
   display:flex; gap:12px; align-items:center; text-align:left; border:1px solid #947044; border-radius:9px; cursor:pointer;
