@@ -313,3 +313,13 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .trade-history th:first-child{text-align:left}
 .trade-history thead{background:var(--panel2);color:#bdcbe0}
 .trade-history p:last-child{margin-bottom:0;font-size:12px}
+
+#appUpdate[open]{display:flex;align-items:center;gap:15px;width:320px;padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 48px #0006}
+#appUpdate::backdrop{background:#070d1999}
+#appUpdate img{border-radius:50%;outline:2px solid var(--line)}
+#appUpdate div[aria-live]{flex:1}
+#updateTitle{font-size:16px}
+#updateDetail{margin:3px 0 10px;color:var(--muted);font-variant-numeric:tabular-nums}
+#appUpdate progress{display:block;width:100%;height:5px;accent-color:var(--accent);border:0}
+#appUpdate progress::-webkit-progress-bar{background:var(--line);border-radius:4px;overflow:hidden}
+#appUpdate progress::-webkit-progress-value{background:var(--accent)}

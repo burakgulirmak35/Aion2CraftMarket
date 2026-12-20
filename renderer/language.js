@@ -1,5 +1,8 @@
 'use strict';
 const englishLabels = {
+  "Güncelleniyor…": "Updating…",
+  "Yeniden başlatılıyor…": "Restarting…",
+  "Güncelleme başarısız. Mevcut sürüm kullanılmaya devam ediyor.": "Update failed. You can keep using this version.",
   "Pazar": "Market",
   "En düşük": "Lowest",
   "En yüksek": "Highest",

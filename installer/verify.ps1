@@ -1,7 +1,8 @@
 $ErrorActionPreference='Stop'
-$name='Aion2CraftMarket-Setup-0.9.7-x64.exe'
+$version=(Get-Content ../package.json -Raw | ConvertFrom-Json).version
+$name="Aion2CraftMarket-Setup-$version-x64.exe"
 $exe=Join-Path $PWD $name
-$test=Join-Path $PWD 'install-test-097'
+$test=Join-Path $PWD "install-test-$version"
 $root=(Resolve-Path '../dist/Aion2 Craft Market-win32-x64').Path
 if(Test-Path -LiteralPath $test){throw 'Test path already exists'}
 $p=Start-Process -FilePath $exe -ArgumentList "/S /D=$test" -PassThru -WindowStyle Hidden -Wait

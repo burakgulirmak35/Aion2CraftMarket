@@ -260,11 +260,15 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  win.webContents.once('did-finish-load', () => {
+    require('./updater').checkForUpdate(app, win).catch(error => console.warn('Update:', error.message));
+  });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   mainWin = win;
 }
 
-app.whenReady().then(() => {
+if (app.isPackaged && !app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(() => {
   store = loadStore();
   applySeed(store);
   saveStore();

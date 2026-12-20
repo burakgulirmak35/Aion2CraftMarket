@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  onUpdate: callback => ipcRenderer.on('update:progress', (_, data) => callback(data)),
   questBakarma: () => ipcRenderer.invoke('quest:bakarma'),
   tradeCatalog: () => ipcRenderer.invoke('trade:catalog'),
   getStore: () => ipcRenderer.invoke('store:get'),

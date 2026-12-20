@@ -5,6 +5,7 @@
 !/package.json
 !/package-lock.json
 !/main.js
+!/updater.js
 !/market.js
 !/preload.js
 !/questlog.js

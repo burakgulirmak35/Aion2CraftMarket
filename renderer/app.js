@@ -1223,6 +1223,20 @@ async function boot() {
   setTab('cats');
   runItemSync(false);
 }
+const updateDialog = $('#appUpdate');
+updateDialog.addEventListener('cancel', event => event.preventDefault());
+window.api.onUpdate(({ phase, version, percent }) => {
+  if (phase === 'error') {
+    updateDialog.close();
+    toast(uiText('Güncelleme başarısız. Mevcut sürüm kullanılmaya devam ediyor.'), true);
+    return;
+  }
+  $('#updateTitle').textContent = uiText('Güncelleniyor…');
+  $('#updateDetail').textContent = 'v' + version + ' · ' +
+    (phase === 'install' ? uiText('Yeniden başlatılıyor…') : uiPercent(percent));
+  $('#appUpdate progress').value = percent;
+  if (!updateDialog.open) updateDialog.showModal();
+});
 boot();
 
 function openQuest(){

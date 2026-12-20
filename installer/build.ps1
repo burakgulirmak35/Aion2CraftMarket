@@ -12,6 +12,7 @@ $bom=New-Object System.Text.UTF8Encoding $true
 [IO.File]::WriteAllLines((Join-Path $PWD 'payload.nsh'),[string[]]$payload,$bom)
 $remove=$files | ForEach-Object { 'Delete "$INSTDIR'+$_.FullName.Substring($root.Length)+'"' }
 [IO.File]::WriteAllLines((Join-Path $PWD 'remove.nsh'),[string[]]$remove,$bom)
-& .\nsis\Bin\makensis.exe /V2 setup.nsi
+$version=(Get-Content ../package.json -Raw | ConvertFrom-Json).version
+& .\nsis\Bin\makensis.exe /V2 "/DVERSION=$version" setup.nsi
 exit $LASTEXITCODE
 

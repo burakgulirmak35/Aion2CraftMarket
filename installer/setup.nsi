@@ -1,24 +1,26 @@
 ﻿Unicode true
+!include "FileFunc.nsh"
+Var UpdateMode
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "Aion2 Craft Market"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aion2CraftMarket"
 !define DEST "$LOCALAPPDATA\Programs\Aion2 Craft Market"
-Name "${APP} 0.9.7"
-OutFile "Aion2CraftMarket-Setup-0.9.7-x64.exe"
+Name "${APP} ${VERSION}"
+OutFile "Aion2CraftMarket-Setup-${VERSION}-x64.exe"
 InstallDir "${DEST}"
 RequestExecutionLevel user
 SetCompressor zlib
 
-BrandingText "Aion2 Craft Market  ·  0.9.7"
-VIProductVersion "0.9.7.0"
+BrandingText "Aion2 Craft Market  ·  ${VERSION}"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Kurulum"
-VIAddVersionKey "FileVersion" "0.9.7"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Burak"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Aion2 Craft Market kurulumu"
-!define MUI_WELCOMEPAGE_TEXT "Sürüm 0.9.7 · Windows 64 bit$\r$\n$\r$\nUygulama bu Windows hesabına kurulacak. Masaüstüne ve Başlat menüsüne birer kısayol eklenecek.$\r$\n$\r$\nKuruluma başlamadan önce Aion2 Craft Market açıksa kapatın."
+!define MUI_WELCOMEPAGE_TEXT "Sürüm ${VERSION} · Windows 64 bit$\r$\n$\r$\nUygulama bu Windows hesabına kurulacak. Masaüstüne ve Başlat menüsüne birer kısayol eklenecek.$\r$\n$\r$\nKuruluma başlamadan önce Aion2 Craft Market açıksa kapatın."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}.exe"
@@ -32,6 +34,19 @@ Function .onInit
     MessageBox MB_ICONSTOP "Bu sürüm için 64 bit Windows gerekiyor."
     Abort
   ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE=" $1
+  IfErrors normal
+  StrCpy $UpdateMode 1
+  System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i r1) p.r2'
+  StrCmp $2 0 normal
+  System::Call 'kernel32::WaitForSingleObject(p r2, i 30000) i.r3'
+  System::Call 'kernel32::CloseHandle(p r2)'
+  StrCmp $3 0 normal
+  Abort
+  normal:
+  ClearErrors
 FunctionEnd
 Section
  SetShellVarContext current
@@ -43,12 +58,14 @@ Section
  CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${APP}.exe"
  CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.9.7"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
  WriteRegStr HKCU "${KEY}" "Publisher" "Burak"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${APP}.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Kaldir.exe"'
  WriteRegDWORD HKCU "${KEY}" "NoModify" 1
  WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
+ StrCmp $UpdateMode 1 0 done
+ Exec '"$INSTDIR\${APP}.exe"'
  done:
 SectionEnd
 Section "Uninstall"

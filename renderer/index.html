@@ -75,6 +75,14 @@
 
   <dialog id="gameLoading" aria-label="Yükleniyor"><span class="spinner"></span>Yükleniyor…</dialog>
   <aside id="suggestPopup" class="suggest-popup" role="status" aria-live="polite" hidden></aside>
+  <dialog id="appUpdate" aria-labelledby="updateTitle" aria-describedby="updateDetail">
+    <img src="burak-avatar.jpg" width="48" height="48" alt="@burakgulirmak35">
+    <div aria-live="polite">
+      <strong id="updateTitle"></strong>
+      <div id="updateDetail"></div>
+      <progress max="100" value="0" aria-labelledby="updateTitle"></progress>
+    </div>
+  </dialog>
   <div id="modalRoot"></div>
   <div id="toast" class="toast"></div>
 

@@ -41,3 +41,13 @@
 | [![Form uyarısı](tools/docs/notification.png)](tools/docs/notification.png) | [![Oyun verisi önizlemesi](tools/docs/loading.png)](tools/docs/loading.png) |
 
 *Burak Gülırmak tarafından yapıldı.*
+
+## Windows otomatik güncelleme
+
+0.9.8 ile birlikte kurulu x64 uygulama her açılışta GitHub Releases üzerindeki son kararlı sürümü kontrol eder. İlk geçişte 0.9.8 kurulumunu bir kez çalıştırın. Geliştirme kopyası ve özel klasördeki test kurulumları kendini güncellemez.
+
+1. Sürümü package.json ve package-lock.json içinde artırın. Örneğin `npm version 0.9.9 --no-git-tag-version` kullanabilirsiniz.
+2. `npm run pack:win` çalıştırın. installer klasöründe `./build.ps1` ve `./verify.ps1` çalıştırın.
+3. İlgili commit için GitHub'da örneğin `v0.9.9` etiketli taslak Release oluşturun. `Aion2CraftMarket-Setup-0.9.9-x64.exe` dosyasını adı değişmeden yükleyin. Sürümü kararlı ve en son sürüm olarak yayımlayın.
+
+Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
