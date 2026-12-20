@@ -224,7 +224,7 @@ function materialIds(){
       if(!ids.has(key)){ids.add(key);visit(key);}
     }
   };
-  for(const id of Object.keys(state.store.recipes)) if(isTracked(item(id)))visit(id);
+  for(const id of Object.keys(state.store.recipes)) if(recipeBrowserGroup(item(id)))visit(id);
   return ids;
 }
 function passFilters(it) {
@@ -257,42 +257,62 @@ function sortItems(arr) {
   return arr.sort((a, b) => (recipesOf(b.id).length ? 1 : 0) - (recipesOf(a.id).length ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
 }
 function doSearch(){ refreshList(); }
-function inTab(it) {
-  return isTracked(it) && (state.tab!=='craft'||recipesOf(it.id).length>0);
+const gearIcons = { Equip_Weapon: '⚔️', Equip_Armor: '🛡️', Equip_Accessory: '💍' };
+const gearPrefixes = { 11: 'Equip_Weapon', 21: 'Equip_Armor', 31: 'Equip_Accessory' };
+function equipmentGroup(it) {
+  const id = String(it.id);
+  const category = it.cat1 || state.catalog?.get(id)?.cat1;
+  if (category) return Object.hasOwn(gearIcons, category) ? category : null;
+  return /^\d{9}$/.test(id) ? gearPrefixes[id.slice(0, 2)] : null;
+}
+function recipeBrowserGroup(it) {
+  const gear = equipmentGroup(it);
+  if (gear) return recipesOf(it.id).some(r => r.type === 'craft' && r.ingredients?.length) ? gear : null;
+  if (!isTracked(it)) return null;
+  return isMaterial(it) ? 'materials' : 'Usable_001';
+}
+function sidebarGroup(it) {
+  if (state.tab === 'craft' && !recipesOf(it.id).length) return null;
+  return recipeBrowserGroup(it);
 }
 function refreshList() {
-  const query=$('#searchInput').value.trim().toLowerCase();
-  const items=Object.values(state.store.items).filter(it=>inTab(it)
-    && (!state.group || (state.group==='materials')===isMaterial(it))
-    && (!state.cat2 || it.category===state.cat2)
-    && (!query || String(it.name||'').toLowerCase().includes(query)));
-  const title=state.group==='materials'?uiText("Üretim Malzemeleri"):state.group==='consumables'?uiText("Tüketim"):uiText("Tüketim ve malzemeler");
-  renderList(sortItems(items),state.cat2||title);
+  const query = $('#searchInput').value.trim().toLowerCase();
+  const items = Object.values(state.store.items).filter(it => {
+    const group = sidebarGroup(it);
+    return group && (!state.group || state.group === group)
+      && (!state.cat2 || it.category === state.cat2)
+      && (!query || String(it.name || '').toLowerCase().includes(query));
+  });
+  renderList(sortItems(items), state.cat2 || groupLabels()[state.group] || uiText("Tümü"));
 }
 function renderCatTree(){
   const box=$('#catTree');
   box.hidden=state.tab==='search';
   if(box.hidden)return;
   const counts=new Map();
-  let total=0,materials=0;
+  const totals = new Map();
+  const labels = groupLabels();
   for(const it of Object.values(state.store.items)){
-    if(!inTab(it)||!passFilters(it))continue;
-    if(isMaterial(it)){materials++;continue;}
-    total++;
+    const group = sidebarGroup(it);
+    if (!group || !passFilters(it)) continue;
+    totals.set(group, (totals.get(group) || 0) + 1);
+    if (group !== 'Usable_001') continue;
     if(it.category)counts.set(it.category,(counts.get(it.category)||0)+1);
   }
   const children=state.categories.find(c=>c.id==='Usable_001')?.child||[];
   const names=new Set([...children.map(ch=>ch.name),...counts.keys()]);
-  function row(name,count,group='consumables'){
+  function row(name,count,group='Usable_001'){
     const active=state.group===group && state.cat2===name;
-    const material=group==='materials';
+    const icon = gearIcons[group] || (group === 'materials' ? '⛏' : '🧪');
     return h('div',{class:'cat'+(name?' sub':'')+(active?' on':''),onclick:()=>{
       state.group=active?null:group;state.cat2=active?null:name;state.listLimit=200;renderCatTree();refreshList();
-    }},name?null:h('span',{class:'cat-ic',text:material?'⛏':'🧪'}),
-      h('span',{class:'grow',text:name||(material?uiText("Üretim Malzemeleri"):uiText("Tüketim"))}),
+    }},name?null:h('span',{class:'cat-ic',text:icon}),
+      h('span',{class:'grow',text:name || labels[group]}),
       h('span',{class:'cnt',text:count.toLocaleString(uiText("tr-TR"))}));
   }
-  box.replaceChildren(row(null,materials,'materials'),row(null,total),...[...names].filter(n=>counts.has(n)).map(n=>row(n,counts.get(n))));
+  const groups = ['materials', ...Object.keys(gearIcons), 'Usable_001'];
+  box.replaceChildren(...groups.map(group => row(null, totals.get(group) || 0, group)),
+    ...[...names].filter(n=>counts.has(n)).map(n=>row(n,counts.get(n))));
 }
 function setTab(tab){
   state.tab=tab;state.group=null;state.cat2=null;state.listLimit=200;
@@ -307,7 +327,14 @@ function openItem(id) {
   state.expanded = new Set();
   state.collapsed = new Set();
   renderAll();
-  $('#canvasWrap').scrollTo({ left: 0, top: 0 });
+  const wrap = $('#canvasWrap');
+  wrap.scrollTo({ left: 0, top: 0 });
+  // Keep the root visible even when equipment has many ingredients.
+  const root = $('#tree .root');
+  if (root && equipmentGroup(item(id))) {
+    const rect = root.getBoundingClientRect();
+    wrap.scrollTop = rect.top - wrap.getBoundingClientRect().top + (rect.height - wrap.clientHeight) / 2;
+  }
   if (useQuest()) loadQuest();
 }
 
@@ -783,7 +810,7 @@ function openSettings() {
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat önbelleği (dakika)") }), cache),
     h('label', { class: 'row' }, auto, h('span', { text: uiText("Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster") })),
     h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
-      h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(isTracked).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>isTracked(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
+      h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(recipeBrowserGroup).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>recipeBrowserGroup(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
     h('div', { class: 'small muted', text: uiText("Üst çubuktan Local kaynağını seçebilirsin. World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
     await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked } });
@@ -932,7 +959,7 @@ function groupLabels() {
 function itemGroup(it) {
   if (isMaterial(it)) return 'materials';
   const cat1 = it.cat1 || state.catalog?.get(String(it.id))?.cat1;
-  return ITEM_GROUP_KEYS.includes(cat1) ? cat1 : 'other';
+  return ITEM_GROUP_KEYS.includes(cat1) ? cat1 : equipmentGroup(it) || 'other';
 }
 async function loadCatalog() {
   if (!state.catalog) state.catalog = new Map((await window.api.tradeCatalog().catch(() => [])).map(it => [String(it.id), it]));
@@ -1188,11 +1215,7 @@ function sellSpike(r) {
 
 function includeGear() { return state.store.settings.suggestGear !== false; }
 function allowedSuggestion(id) {
-  if (includeGear()) return true;
-  const category = item(id).cat1 || state.catalog?.get(String(id))?.cat1;
-  // Some offline recipes have no catalog entry. Their IDs encode the equipment type.
-  return category ? !['Equip_Weapon', 'Equip_Armor', 'Equip_Accessory'].includes(category)
-    : !/^(11|21|31)\d{7}$/.test(String(id));
+  return includeGear() || !equipmentGroup(item(id));
 }
 
 function gearToggle(onChange) {
@@ -1428,7 +1451,7 @@ function openQuest(){
   let data;
   const names=new Map();
   for(const [id,item] of Object.entries(state.store.items)){
-    if(!item.name || !isTracked(item)) continue;
+    if(!item.name || !recipeBrowserGroup(item)) continue;
     const name=item.name.trim().toLowerCase();
     names.set(name,names.has(name)?null:id);
   }
@@ -1586,7 +1609,7 @@ async function openTrades(initialQuery=''){
   try{ await ensureFreshPrices(); }
   catch {warning=uiText("Güncelleme başarısız. ");}
   if(!results.isConnected)return;
-  // Keep equipment out of the crafting dictionary and price map.
+  // Merge the full trade catalog locally without changing the crafting dictionary.
   const snapshot=savedMarket();
   const catalog=new Map(await loadCatalog());
   if(!results.isConnected)return;
