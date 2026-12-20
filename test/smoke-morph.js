@@ -22,25 +22,37 @@ app.on('browser-window-created',(_,win)=>{
         if(await js("state.market.has('610670046') && state.morphs.size>0")) break;
         await new Promise(r=>setTimeout(r,50));
       }
+      // Targena as root: morph routes are arrows to the right, and Fresh Targena opens its own morph route
+      await js('openItem("610670042")');
+      const cards=JSON.parse(await js("JSON.stringify([...document.querySelectorAll('#tree .card.method.morph')].map(c=>c.innerText))"));
+      console.log(cards.join('\n---\n'));
+      assert.equal(cards.length,3,'Fresh Targena, Odyle and Fine Odyle morph cards');
+      assert(cards[0].includes('Fresh Targena al, çevir') && cards[0].includes('1 Fresh Targena → 3 Targena'));
+      assert(cards[0].includes('→ Morph yap: doğrudan almaktan 2.533 ucuz'));
+      assert(cards.some(c=>c.includes('Doğrudan al: 299 daha ucuz')),'Odyle route is worse');
+      assert(cards.some(c=>c.includes('Fine Odyle al, çevir')&&c.includes('karşılaştırma yapılamadı')),'missing price');
+      assert.equal(await js("document.querySelectorAll('#tree .morph-hint').length"),0,'no text block under the card');
+      // the detail panel keeps the summary
+      assert.match(await js("document.querySelector('#detail .morph-hint')?.innerText||''"),/Fresh Targena al ve Morph yap/);
       await js('openItem("510126003")');
-      const hint=()=>js("document.querySelector('#tree .morph-hint')?.innerText || ''");
+      const hint=()=>js("document.querySelector('#detail .morph-hint')?.innerText || ''");
+      await js("state.selectedId='610670042';renderDetail()");
       let text=await hint();
-      console.log(text);
       for(const value of ['Fresh Targena al ve Morph yap','1.667','×3','→']) assert(text.includes(value),value);
       // the cost engine uses the morph route
       const cost=await js("JSON.stringify(CostEngine.createEngine({recipes:engineRecipes(),priceOf}).itemCost('610670042'))");
       const c=JSON.parse(cost);
       assert.equal(c.bestRecipeId,'morph:610670046'); assert.equal(Math.round(c.best),1667);
 
-      await js("state.market.delete('610670046');renderTree()");
+      await js("state.market.delete('610670046');renderTree();renderDetail()");
       text=await hint();
       assert.match(text,/Doğrudan Targena al/); assert.match(text,/299 Kina/);
-      await js("state.market.get('610610013').worldPrice=3000;renderTree()");
+      await js("state.market.get('610610013').worldPrice=3000;renderTree();renderDetail()");
       text=await hint();
       for(const value of ['Odyle al ve Morph yap','3.000','1.200']) assert(text.includes(value),value);
-      await js("setLanguage('en');renderTree()");
+      await js("setLanguage('en');renderTree();renderDetail()");
       assert.match(await hint(),/Buy Odyle and morph/);
-      await js("state.market.delete('610610013');state.market.delete('610670042');renderTree()");
+      await js("state.market.delete('610610013');state.market.delete('610670042');renderTree();renderDetail()");
       text=await hint();
       assert.match(text,/Missing prices/); assert.match(text,/no price/);
 

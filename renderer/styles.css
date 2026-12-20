@@ -336,3 +336,8 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .rmt-chip { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:6px; background:#3a1f12; border:1px solid #8a4a22; color:#ffb48a; font-size:11px; font-weight:600; white-space:nowrap; cursor:help; }
 .rmt-note { margin:8px 0; padding:7px 9px; border-radius:7px; background:#3a1f12; border:1px solid #8a4a22; color:#ffd2b5; font-size:12px; }
 .detail .morph-hint { margin:8px 0; }
+.tag.morph { background:#123c38; color:#6fe0c4; }
+.card.method.morph { border-color:#26584a; }
+.morph-verdict { margin-top:6px; font-size:12px; font-weight:600; }
+.morph-verdict.good { color:var(--good); }
+.morph-verdict.bad { color:var(--warn); }

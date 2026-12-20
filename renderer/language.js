@@ -354,7 +354,11 @@ const englishLabels = {
   "Fiyatlar adet başına. ": "Prices per unit. ",
   "Morph bağlı (bound) item verir. Tarifin bağlı malzeme kabul ettiğini kontrol et.": "Morph gives bound items. Check that the recipe accepts bound materials.",
   "Olası RMT": "Possible RMT",
-  "Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.": "Possible RMT: only {count} listings at {ratio}× the expected price (~{expected}). Players rarely buy at this price; it may be listed for real-money trading."
+  "Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.": "Possible RMT: only {count} listings at {ratio}× the expected price (~{expected}). Players rarely buy at this price; it may be listed for real-money trading.",
+  "{name} al, çevir": "Buy {name}, morph",
+  "→ Morph yap: doğrudan almaktan {diff} ucuz": "→ Morph: {diff} cheaper than buying",
+  "Doğrudan al: {diff} daha ucuz": "Buy directly: {diff} cheaper",
+  "Doğrudan alış": "Direct buy"
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';

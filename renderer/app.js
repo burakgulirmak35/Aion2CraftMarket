@@ -304,6 +304,7 @@ function openItem(id) {
   state.rootId = String(id);
   state.selectedId = String(id);
   state.expanded = new Set();
+  state.collapsed = new Set();
   renderAll();
   $('#canvasWrap').scrollTo({ left: 0, top: 0 });
   if (useQuest()) loadQuest();
@@ -313,6 +314,7 @@ function openItem(id) {
 // Routes live in data/morph.json: inputQty of input -> outputQty of output (e.g. 1 Fresh Targena -> 3 Targena).
 // They count as an extra way to obtain the output in every cost calculation.
 state.morphs = new Map(); // output id -> [route]
+state.collapsed = new Set(); // tree paths of morphable items the user closed
 async function loadMorphs() {
   const routes = await window.api.morphRoutes().catch(() => []);
   state.morphs = new Map();
@@ -333,6 +335,10 @@ function engineRecipes() {
       outputQty: r.outputQty, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
   }
   return all;
+}
+// Methods drawn in the crafting tree: saved recipes plus morph routes (read-only).
+function treeRecipes(id) {
+  return [...recipesOf(id), ...(engineRecipes()[String(id)] || []).filter(r => r.morph)];
 }
 function isMorphRecipe(recipeId) { return String(recipeId || '').startsWith('morph:'); }
 function fill(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.replaceAll('{' + k + '}', v), uiText(key)); }
@@ -413,7 +419,7 @@ function priceRows(id, cost) {
   if (cost && cost.craft != null) {
     rows.push(h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: `v ${cost.via === 'craft' ? 'good' : ''}`, text: fmt(cost.craft) }));
   }
-  if (cost && cost.best != null && recipesOf(id).length) {
+  if (cost && cost.best != null && treeRecipes(id).length) {
     rows.push(h('span', { class: 'k', text: uiText("En ucuz yol") }), h('span', { class: 'v good', text: cost.via === 'buy' ? uiText("Satın al") : isMorphRecipe(cost.bestRecipeId) ? 'Morph' : uiText("Üret") }));
   }
   return h('div', { class: 'card-prices' }, rows);
@@ -431,10 +437,12 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
   id = String(id);
   const it = item(id);
   const cost = engine.itemCost(id);
-  const recipes = recipesOf(id);
+  const recipes = treeRecipes(id);
   const pathKey = [...path, id].join('>');
   const cycle = path.includes(id);
-  const expanded = isRoot || state.expanded.has(pathKey);
+  // Items that can be morphed open by themselves, so the morph arrows are visible right away.
+  const morphable = state.morphs.has(id);
+  const expanded = isRoot || (morphable ? !state.collapsed.has(pathKey) : state.expanded.has(pathKey));
   const card = h('div', {
     class: `card ${isRoot ? 'root' : ''} ${state.selectedId === id ? 'selected' : ''} bgrade-${it.grade || 'none'}`,
     onclick: (e) => { e.stopPropagation(); state.selectedId = id; renderTree(); renderDetail(); },
@@ -445,13 +453,17 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
       h('div', { class: `card-name grade-${it.grade}`, text: it.name }),
       h('div', { class: 'card-sub', text: [it.category, qtyLabel].filter(Boolean).join(' · ') }))),
     priceRows(id, cost),
-    morphHint(id),
     cycle ? h('div', { class: 'cycle-note', text: uiText("↻ Döngü: bu item zaten üst dalda var") }) : null
   );
   if (!isRoot && recipes.length && !cycle && depth < MAX_DEPTH) {
     card.append(h('button', {
       class: 'expand-btn', title: expanded ? uiText("Kapat") : uiText("Yapım yöntemlerini göster"), text: expanded ? '−' : '+',
-      onclick: (e) => { e.stopPropagation(); expanded ? state.expanded.delete(pathKey) : state.expanded.add(pathKey); renderTree(); }
+      onclick: (e) => {
+        e.stopPropagation();
+        const set = morphable ? state.collapsed : state.expanded;
+        if (expanded === morphable) set.add(pathKey); else set.delete(pathKey);
+        renderTree();
+      }
     }));
   }
   const branch = h('div', { class: 'branch' }, h('div', { class: 'node' }, card));
@@ -474,20 +486,36 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
   return { el: branch, card };
 }
 
+// Verdict on a morph card: morph or buy the item directly, per unit.
+function morphVerdict(itemId, rc) {
+  const direct = buyPrice(itemId), morph = rc?.perUnit;
+  if (morph == null || direct == null) return h('div', { class: 'morph-verdict muted', text: uiText("Fiyat eksik, karşılaştırma yapılamadı.") });
+  const diff = Math.abs(direct - morph);
+  if (diff < 0.5) return h('div', { class: 'morph-verdict muted', text: uiText("Fiyatlar eşit. Morph gerekmez.") });
+  return morph < direct
+    ? h('div', { class: 'morph-verdict good', text: fill("→ Morph yap: doğrudan almaktan {diff} ucuz", { diff: fmt(diff) }) })
+    : h('div', { class: 'morph-verdict bad', text: fill("Doğrudan al: {diff} daha ucuz", { diff: fmt(diff) }) });
+}
+
 function methodBranch(itemId, r, rc, best, path, depth, engine) {
   const type = r.type || 'craft';
+  const input = r.morph ? item(r.ingredients[0].itemId) : null;
   const card = h('div', {
-    class: `card method ${best ? 'best' : ''}`,
-    onclick: (e) => { e.stopPropagation(); openMethodEditor(itemId, r.id); },
-    title: uiText("Düzenlemek için tıkla")
+    class: `card method ${best ? 'best' : ''} ${r.morph ? 'morph' : ''}`,
+    onclick: r.morph ? (e) => e.stopPropagation() : (e) => { e.stopPropagation(); openMethodEditor(itemId, r.id); },
+    title: r.morph ? 'Substance Morph' : uiText("Düzenlemek için tıkla")
   },
-    h('div', {}, h('span', { class: `tag ${type}`, text: METHOD_TYPES[type] || type }), h('span', { text: r.name || '' })),
+    h('div', {}, h('span', { class: `tag ${r.morph ? 'morph' : type}`, text: r.morph ? 'Morph' : METHOD_TYPES[type] || type }),
+      h('span', { text: r.morph ? fill("{name} al, çevir", { name: input.name }) : r.name || '' })),
+    r.morph ? h('div', { class: 'card-sub', text: `${r.ingredients[0].qty} ${input.name} → ${r.outputQty || 1} ${item(itemId).name}` }) : null,
     h('div', { class: 'card-prices' },
       h('span', { class: 'k', text: uiText("Çıktı") }), h('span', { class: 'v', text: `×${r.outputQty || 1}` }),
       Number(r.fee) ? [h('span', { class: 'k', text: type === 'npc' ? uiText("NPC fiyatı") : uiText("Ücret") }), h('span', { class: 'v', text: fmt(Number(r.fee)) })] : null,
       h('span', { class: 'k', text: uiText("Toplam") }), h('span', { class: `v ${rc?.total != null ? '' : 'none'}`, text: rc?.total != null ? fmt(rc.total) : `${uiText("eksik fiyat (")}${rc?.missing.length || 0})` }),
-      h('span', { class: 'k', text: uiText("Adet başı") }), h('span', { class: `v ${best ? 'good' : ''}`, text: fmt(rc?.perUnit) })
+      h('span', { class: 'k', text: uiText("Adet başı") }), h('span', { class: `v ${best ? 'good' : ''}`, text: fmt(rc?.perUnit) }),
+      r.morph ? [h('span', { class: 'k', text: uiText("Doğrudan alış") }), h('span', { class: 'v', text: fmt(buyPrice(itemId)) })] : null
     ),
+    r.morph ? morphVerdict(itemId, rc) : null,
     best ? h('div', { class: 'best-flag', text: uiText("★ En ucuz yöntem") }) : null
   );
   const el = h('div', { class: 'branch' }, h('div', { class: 'node' }, card));
