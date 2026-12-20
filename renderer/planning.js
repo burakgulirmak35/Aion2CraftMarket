@@ -1,0 +1,511 @@
+/* Aion2 Craft Market - planning tools: shopping list, batch craft, price alerts, price history, profit log, Odyle watch */
+'use strict';
+
+const MARKET_LABEL = () => ({ server: 'Local', world: 'World', any: uiText("Local veya World"), npc: 'NPC', other: uiText("Diğer") });
+
+// Latest snapshot price, without manual overrides (alerts and the watch follow the market).
+function snapshotPrice(id, market) {
+  const m = savedMarket()?.prices?.[String(id)];
+  if (!m) return null;
+  const v = market === 'world' ? m.worldPrice : m.price;
+  return v > 0 ? v : null;
+}
+function marketName(id) { return item(id).name || state.catalog?.get(String(id))?.name || uiText("Ürün #") + id; }
+
+// Search over the downloaded dictionary and the trade catalog, no network needed.
+function localItemPicker(onPick, placeholder = uiText("Ürün veya malzeme ara")) {
+  const input = h('input', { type: 'search', placeholder });
+  const list = h('ul', { class: 'item-list picker-results' });
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 2) { list.replaceChildren(); return; }
+    const seen = new Set(), found = [];
+    const pool = [...Object.values(state.store.items), ...(state.catalog ? state.catalog.values() : [])];
+    for (const it of pool) {
+      const id = String(it.id);
+      if (seen.has(id) || !String(it.name || '').toLowerCase().includes(q) && id !== q) continue;
+      seen.add(id); found.push(state.store.items[id] || it);
+      if (found.length >= 20) break;
+    }
+    list.replaceChildren(...(found.length ? found.map(it => h('li', { onclick: () => { onPick(String(it.id)); input.value = ''; list.replaceChildren(); } },
+      iconEl(it, 'sm'), h('span', { class: `grade-${it.grade || ''}`, text: it.name }), h('span', { class: 'meta', text: it.category || '' })))
+      : [h('li', { class: 'empty', text: uiText("Sonuç yok.") })]));
+  });
+  return h('div', { class: 'local-picker' }, input, list);
+}
+
+// ---------- shopping list and batch craft ----------
+function shoppingState() {
+  const s = state.store.shopping || {};
+  return { targets: s.targets || [], checked: s.checked || {}, deep: s.deep !== false };
+}
+async function saveShopping(next) { await patch({ shopping: next }); updateToolBadges(); }
+async function addToShopping(id, qty) {
+  const s = shoppingState();
+  const targets = s.targets.map(t => ({ ...t }));
+  const cur = targets.find(t => String(t.itemId) === String(id));
+  if (cur) cur.qty += qty; else targets.push({ itemId: String(id), qty });
+  await saveShopping({ ...s, targets });
+  toast(fill("{name} ×{qty} alışveriş listesine eklendi", { name: marketName(id), qty: fmt(qty) }));
+}
+function shoppingPlan(targets, deep) {
+  const engine = CostEngine.createEngine({ recipes: engineRecipes(), priceOf: buyPrice });
+  const info = (id) => {
+    const where = buySource(id), mk = state.market.get(String(id)) || savedMarket()?.prices?.[String(id)];
+    return { unit: buyPrice(id), where,
+      listings: where === 'server' ? (mk?.listings ?? null) : where === 'world' ? (mk?.worldListings ?? null) : null,
+      median: where === 'server' ? mk?.median7d : where === 'world' ? mk?.worldMedian7d : null };
+  };
+  const plan = Planner.planShopping({ targets, engine, recipesOf: treeRecipes, info, deep });
+  // What the crafted targets bring in after tax, at today's best sale price.
+  let revenue = 0, revenueMissing = [];
+  plan.sales = targets.map(t => {
+    const craft = plan.crafts.find(c => c.itemId === String(t.itemId));
+    const made = craft?.made ?? t.qty;
+    const sale = craft?.recipe?.morph ? null : bestSell(t.itemId);
+    const mk = state.market.get(String(t.itemId));
+    const listings = sale?.where === 'world' ? mk?.worldListings : mk?.listings;
+    if (sale) revenue += sale.net * made; else revenueMissing.push(String(t.itemId));
+    return { itemId: String(t.itemId), qty: t.qty, made, sale, listings: listings ?? null, crowded: sale && listings != null && made > listings * 3 };
+  });
+  plan.bound = plan.crafts.some(c => c.recipe?.morph && c.recipe.bound);
+  plan.revenue = revenueMissing.length ? null : revenue;
+  plan.profit = plan.revenue != null && plan.total != null ? plan.revenue - plan.total : null;
+  plan.profitEstimate = plan.revenue != null && plan.estimate != null ? plan.revenue - plan.estimate : null;
+  return plan;
+}
+
+function planSummary(plan, extra = []) {
+  const pl = (n) => h('span', { class: `v ${n == null ? '' : n >= 0 ? 'good' : 'bad'}`, text: n == null ? '—' : (n >= 0 ? '+' : '') + fmt(n) });
+  return h('div', { class: 'box kv' },
+    h('span', { class: 'k', text: uiText("Malzeme + ücret (şu anki fiyat)") }), h('span', { class: 'v', text: plan.total == null ? fill("{n} fiyat eksik", { n: plan.missing.length }) : fmt(plan.total) }),
+    plan.thin.length && plan.estimate !== plan.total ? [h('span', { class: 'k', title: uiText("İhtiyacın ilan sayısından fazla olan malzemelerde fazlası 7 günlük medyan fiyattan hesaplanır. İlan sayısı stok adedi değildir, bu yüzden kaba bir tahmindir."), text: uiText("Tahmini (ilan derinliğiyle)") }),
+      h('span', { class: 'v warn', text: fmt(plan.estimate) })] : null,
+    h('span', { class: 'k', text: uiText("Satış (vergi sonrası)") }), h('span', { class: 'v', text: fmt(plan.revenue) }),
+    h('span', { class: 'k', text: uiText("Kâr") }), pl(plan.profit),
+    plan.thin.length && plan.estimate !== plan.total ? [h('span', { class: 'k', text: uiText("Kâr (tahmini)") }), pl(plan.profitEstimate)] : null,
+    extra);
+}
+function planWarnings(plan) {
+  const notes = [];
+  if (plan.bound) notes.push(uiText("Morph bağlı (bound) item verir. Tarifin bağlı malzeme kabul ettiğini kontrol et."));
+  if (plan.sales.some(s => !s.sale && plan.crafts.find(c => c.itemId === s.itemId)?.recipe?.morph)) notes.push(uiText("Morph ile yapılan item bağlı olduğu için satış gelirine sayılmadı."));
+  if (plan.thin.length) notes.push(fill("Az ilan: {names}. Bu kadar adet için fiyat yükselebilir.", { names: plan.thin.map(marketName).join(', ') }));
+  for (const s of plan.sales) if (s.crowded) notes.push(fill("{name}: {made} adet satmak için markette sadece {n} ilan var, fiyat düşebilir.", { name: marketName(s.itemId), made: fmt(s.made), n: s.listings }));
+  return notes.map(text => h('div', { class: 'cycle-note', text }));
+}
+
+// Detail panel: craft N of this item.
+const batchQty = new Map();
+function batchSection(id) {
+  if (!treeRecipes(id).some(r => (r.ingredients || []).length)) return null;
+  const qty = batchQty.get(String(id)) || 10;
+  const input = h('input', { type: 'number', min: '1', max: '99999', step: '1', value: qty, class: 'qty-in' });
+  const out = h('div');
+  const draw = () => {
+    const n = Math.max(1, Math.min(99999, Math.floor(Number(input.value) || 1)));
+    batchQty.set(String(id), n);
+    const plan = shoppingPlan([{ itemId: String(id), qty: n }], shoppingState().deep);
+    const unit = plan.profit != null ? plan.profit / (plan.sales[0]?.made || n) : null;
+    out.replaceChildren(planSummary(plan, unit != null ? [h('span', { class: 'k', text: uiText("Adet başı kâr") }), h('span', { class: 'v', text: (unit >= 0 ? '+' : '') + fmt(unit) })] : []), ...planWarnings(plan),
+      plan.crafts.length > 1 ? h('div', { class: 'small muted', text: uiText("Alt malzemeler de craft ediliyor: ") + plan.crafts.slice(1).map(c => `${marketName(c.itemId)} ×${fmt(c.made)}`).join(', ') }) : null);
+  };
+  input.addEventListener('input', draw);
+  draw();
+  return [h('h3', {}, h('span', { text: uiText("Toplu craft") })),
+    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Adet") }), input,
+      h('button', { class: 'btn small', text: uiText("Alışveriş listesine ekle"), onclick: () => addToShopping(id, batchQty.get(String(id)) || 1) })),
+    out];
+}
+
+function openShopping() {
+  const body = h('div', { class: 'shopping' });
+  const draw = () => {
+    if (!body.isConnected && body.parentNode) return;
+    const s = shoppingState();
+    const deepCb = h('input', { type: 'checkbox' }); deepCb.checked = s.deep;
+    deepCb.addEventListener('change', async () => { await saveShopping({ ...shoppingState(), deep: deepCb.checked }); draw(); });
+    const picker = localItemPicker(async (id) => { await addToShopping(id, 1); draw(); }, uiText("Craft edilecek ürünü ara ve ekle"));
+    if (!s.targets.length) {
+      body.replaceChildren(picker, h('div', { class: 'muted', style: 'padding:16px 0', text: uiText("Liste boş. Bir ürün ara ya da ürünün detayındaki \"Toplu craft\" bölümünden ekle.") }));
+      return;
+    }
+    const plan = shoppingPlan(s.targets, s.deep);
+    const setQty = async (i, v) => { const targets = s.targets.map(t => ({ ...t })); targets[i].qty = Math.max(1, Math.floor(Number(v) || 1)); await saveShopping({ ...s, targets }); draw(); };
+    const remove = async (i) => { await saveShopping({ ...s, targets: s.targets.filter((_, j) => j !== i) }); draw(); };
+    const toggle = async (id, on) => { const checked = { ...s.checked }; if (on) checked[id] = true; else delete checked[id]; await saveShopping({ ...s, checked }); draw(); };
+    const remaining = plan.buys.filter(b => !s.checked[b.itemId]).reduce((sum, b) => sum + (b.total || 0), 0);
+    const targetRows = s.targets.map((t, i) => {
+      const q = h('input', { type: 'number', min: '1', step: '1', value: t.qty, class: 'qty-in' });
+      q.addEventListener('change', () => setQty(i, q.value));
+      const sale = plan.sales[i];
+      return h('tr', {},
+        h('td', {}, h('button', { class: 'recipeLink', text: marketName(t.itemId), onclick: () => { closeModal(); openItem(t.itemId); } })),
+        h('td', {}, q),
+        h('td', { class: 'num', text: sale?.made != null && sale.made !== t.qty ? `${fmt(sale.made)}` : fmt(t.qty) }),
+        h('td', { class: 'num', text: sale?.sale ? `${WHERE_TR[sale.sale.where]} ${fmt(sale.sale.price)}` : '—' }),
+        h('td', {}, h('button', { class: 'btn small danger', text: '✕', title: uiText("Sil"), onclick: () => remove(i) })));
+    });
+    const buyRows = plan.buys.sort((a, b) => (b.total || 0) - (a.total || 0)).map(b => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!s.checked[b.itemId];
+      cb.addEventListener('change', () => toggle(b.itemId, cb.checked));
+      return h('tr', { class: s.checked[b.itemId] ? 'done' : '' },
+        h('td', {}, cb),
+        h('td', {}, h('div', { class: 'cell-item' }, iconEl(item(b.itemId), 'sm'), h('span', { class: `grade-${item(b.itemId).grade || ''}`, text: marketName(b.itemId) }))),
+        h('td', { class: 'num', text: '×' + fmt(b.qty) }),
+        h('td', {}, b.where ? h('span', { class: `chip-where where-${b.where}`, text: WHERE_LONG[b.where] }) : h('span', { class: 'none', text: uiText("fiyat yok") })),
+        h('td', { class: 'num', text: fmt(b.unit) }),
+        h('td', { class: 'num', text: fmt(b.total) }),
+        h('td', { class: 'num small ' + (b.thin ? 'warn' : 'muted'), title: b.thin ? fill("{qty} adet gerekiyor, {n} ilan var. Fazlası 7 günlük medyandan: {price}", { qty: fmt(b.qty), n: b.listings, price: fmt(b.laterUnit) }) : '',
+          text: b.listings == null ? '—' : (b.thin ? '⚠ ' : '') + b.listings }));
+    });
+    body.replaceChildren(
+      h('div', { class: 'row' }, picker, h('label', { class: 'row' }, deepCb, h('span', { class: 'muted', text: uiText("Daha ucuzsa alt malzemeleri de craft et") })), h('span', { class: 'grow' }),
+        h('button', { class: 'btn', text: uiText("Alınanları kâr takibine yaz"), title: uiText("İşaretli malzemeleri şu anki fiyatlarıyla alış olarak kaydeder"), onclick: () => logChecked(plan) }),
+        h('button', { class: 'btn danger', text: uiText("Listeyi temizle"), onclick: async () => { if (!confirm(uiText("Alışveriş listesi silinsin mi?"))) return; await saveShopping({ targets: [], checked: {}, deep: s.deep }); draw(); } })),
+      h('div', { class: 'shop-grid' },
+        h('div', {},
+          h('h3', { text: uiText("Craft edilecekler") }),
+          h('table', { class: 'shop-table' }, h('thead', {}, h('tr', {}, [uiText("Ürün"), uiText("Adet"), uiText("Çıkacak"), uiText("Satış"), ''].map(t => h('th', { text: t })))), h('tbody', {}, targetRows)),
+          planSummary(plan, [h('span', { class: 'k', text: uiText("Kalan alışveriş") }), h('span', { class: 'v', text: fmt(remaining) })]),
+          ...planWarnings(plan),
+          plan.crafts.length ? [h('h3', { text: uiText("Craft sırası") }), h('ol', { class: 'craft-steps' }, [...plan.crafts].reverse().map(c =>
+            h('li', {}, h('strong', { text: marketName(c.itemId) }), ` · ${fmt(c.runs)}${uiText(" kez")} → ×${fmt(c.made)}`,
+              c.recipe?.morph ? h('span', { class: 'tag morph', text: 'Morph' }) : null, c.fee ? h('span', { class: 'muted small', text: ` · ${uiText("Ücret ")}${fmt(c.fee)}` }) : null)))] : null),
+        h('div', {},
+          h('h3', { text: fill("Alınacaklar ({done}/{all})", { done: plan.buys.filter(b => s.checked[b.itemId]).length, all: plan.buys.length }) }),
+          h('table', { class: 'shop-table' }, h('thead', {}, h('tr', {}, ['', uiText("Malzeme"), uiText("Adet"), uiText("Nereden"), uiText("Birim"), uiText("Toplam"), uiText("İlan")].map(t => h('th', { text: t })))), h('tbody', {}, buyRows)))));
+  };
+  modal(uiText("Alışveriş listesi"), body, [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  document.querySelector('.modal').classList.add('wide');
+  draw();
+}
+async function logChecked(plan) {
+  const s = shoppingState();
+  const done = plan.buys.filter(b => s.checked[b.itemId] && b.unit != null);
+  if (!done.length) { toast(uiText("Önce aldığın malzemeleri işaretle.")); return; }
+  const at = new Date().toISOString();
+  await addLedger(done.map(b => ({ id: uid(), at, itemId: b.itemId, kind: 'buy', market: ['server', 'world', 'npc'].includes(b.where) ? b.where : 'other', qty: b.qty, unit: b.unit })));
+  toast(fill("{n} alış kâr takibine yazıldı", { n: done.length }));
+}
+
+// ---------- price alerts ----------
+function alertsList() { return state.store.alerts || []; }
+async function saveAlerts(list) { await patch({ alerts: list }); updateToolBadges(); }
+function alertText(a) {
+  return `${MARKET_LABEL()[a.market] || a.market} ${a.op === 'above' ? '≥' : '≤'} ${fmt(a.price)}`;
+}
+function alertForm(itemId, onDone) {
+  const op = h('select', {}, h('option', { value: 'below', text: uiText("altına düşerse") }), h('option', { value: 'above', text: uiText("üstüne çıkarsa") }));
+  const market = h('select', {}, ['any', 'server', 'world'].map(m => h('option', { value: m, text: MARKET_LABEL()[m] })));
+  const now = () => { const id = itemId(); return id ? (snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world')) : null; };
+  const price = h('input', { type: 'number', min: '1', step: '1', placeholder: uiText("Fiyat"), class: 'qty-in wide-in' });
+  const save = async () => {
+    const id = itemId(), p = Math.floor(Number(price.value));
+    if (!id) { toast(uiText("Önce bir ürün seç.")); return; }
+    if (!(p > 0)) { toast(uiText("Geçerli bir fiyat gir.")); price.focus(); return; }
+    await saveAlerts([...alertsList(), { id: uid(), itemId: String(id), market: market.value, op: op.value, price: p, createdAt: new Date().toISOString() }]);
+    price.value = '';
+    toast(fill("Alarm kuruldu: {name} {cond}", { name: marketName(id), cond: alertText({ market: market.value, op: op.value, price: p }) }));
+    checkPriceAlerts();
+    onDone?.();
+  };
+  price.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  price.addEventListener('focus', () => { if (!price.value && now()) price.placeholder = fill("şu an {p}", { p: fmt(now()) }); });
+  return h('div', { class: 'row wrap' }, market, op, price, h('button', { class: 'btn small primary', text: uiText("Alarm kur"), onclick: save }));
+}
+function alertSection(id) {
+  const mine = alertsList().filter(a => a.itemId === String(id));
+  return [h('h3', {}, h('span', { text: uiText("Fiyat alarmı") })),
+    mine.map(a => h('div', { class: 'row alert-row' + (a.triggered ? ' fired' : '') }, h('span', { text: '🔔' }), h('span', { class: 'grow', text: alertText(a) + (a.triggered ? ' · ' + uiText("tetiklendi") : '') }),
+      h('button', { class: 'btn small danger', text: '✕', title: uiText("Sil"), onclick: async () => { await saveAlerts(alertsList().filter(x => x.id !== a.id)); renderDetail(); } }))),
+    alertForm(() => id, () => renderDetail())];
+}
+let alertsChecking = false;
+async function checkPriceAlerts() {
+  if (alertsChecking || !useQuest() || !savedMarket() || !alertsList().length) return;
+  alertsChecking = true;
+  try {
+    const { fired, alerts } = Planner.checkAlerts(alertsList(), snapshotPrice);
+    if (JSON.stringify(alerts) !== JSON.stringify(alertsList())) await saveAlerts(alerts);
+    for (const a of fired) {
+      const title = fill("Fiyat alarmı: {name}", { name: marketName(a.itemId) });
+      const body = fill("Şu an {price} ({cond})", { price: fmt(a.current), cond: alertText(a) });
+      showToolPopup('alert:' + a.id, title, body, () => openItem(a.itemId));
+      window.api.notify(title, body).catch(() => {});
+    }
+  } finally { alertsChecking = false; }
+}
+function openAlerts() {
+  const body = h('div');
+  let picked = null;
+  const pickedLabel = h('span', { class: 'muted', text: uiText("ürün seçilmedi") });
+  const picker = localItemPicker(id => { picked = id; pickedLabel.textContent = marketName(id); pickedLabel.className = ''; });
+  const draw = () => {
+    const rows = alertsList().map(a => {
+      const s = snapshotPrice(a.itemId, 'server'), w = snapshotPrice(a.itemId, 'world');
+      return h('tr', { class: a.triggered ? 'fired' : '' },
+        h('td', {}, h('button', { class: 'recipeLink', text: marketName(a.itemId), onclick: () => { closeModal(); openItem(a.itemId); } })),
+        h('td', { text: alertText(a) }), h('td', { class: 'num', text: fmt(s) }), h('td', { class: 'num', text: fmt(w) }),
+        h('td', { text: a.triggered ? `🔔 ${uiText("tetiklendi")} ${a.firedAt ? new Date(a.firedAt).toLocaleString(uiText("tr-TR")) : ''}` : uiText("bekliyor") }),
+        h('td', {}, h('button', { class: 'btn small danger', text: '✕', title: uiText("Sil"), onclick: async () => { await saveAlerts(alertsList().filter(x => x.id !== a.id)); draw(); } })));
+    });
+    body.replaceChildren(
+      h('div', { class: 'box' }, h('div', { class: 'row' }, h('strong', { text: uiText("Yeni alarm") }), pickedLabel), picker, alertForm(() => picked, draw)),
+      rows.length ? h('table', { class: 'shop-table' }, h('thead', {}, h('tr', {}, [uiText("Ürün"), uiText("Koşul"), 'Local', 'World', uiText("Durum"), ''].map(t => h('th', { text: t })))), h('tbody', {}, rows))
+        : h('div', { class: 'muted', text: uiText("Henüz alarm yok.") }),
+      h('div', { class: 'small muted', text: uiText("Alarmlar fiyatlar her yenilendiğinde kontrol edilir (otomatik yenileme açıksa 5 dakikada bir). Tetiklenince ekranda kart ve Windows bildirimi çıkar. Fiyat koşulun dışına çıkınca alarm yeniden kurulur.") }));
+  };
+  modal(uiText("Fiyat alarmları"), body, [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  draw();
+}
+
+// Floating cards for alerts and the Odyle watch, one per key.
+function showToolPopup(key, title, text, onOpen) {
+  let box = $('#toolPopup');
+  if (!box) { box = h('aside', { id: 'toolPopup', class: 'tool-popup', role: 'status', 'aria-live': 'polite' }); document.body.append(box); }
+  box.querySelector(`[data-key="${CSS.escape(key)}"]`)?.remove();
+  const card = h('div', { class: 'tool-card', dataset: { key } },
+    h('header', {}, h('strong', { text: title }), h('button', { class: 'btn ghost small', 'aria-label': uiText("Kapat"), text: '×', onclick: () => card.remove() })),
+    h('div', { text }),
+    onOpen ? h('button', { class: 'btn small', text: uiText("Aç"), onclick: () => { card.remove(); onOpen(); } }) : null);
+  box.prepend(card);
+  while (box.children.length > 4) box.lastChild.remove();
+}
+
+// ---------- price history ----------
+const historyCache = new Map();
+const HISTORY_TTL = 10 * 60 * 1000;
+function loadHistory(id, world, range) {
+  const key = `${serverKey()}:${id}:${world ? 'w' : 's'}:${range}`;
+  const hit = historyCache.get(key);
+  if (hit && Date.now() - hit.at < HISTORY_TTL) return hit.promise;
+  const promise = window.api.priceHistory(Number(id), world, range).then(Planner.cleanHistory);
+  historyCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => historyCache.delete(key));
+  return promise;
+}
+const historyRange = { value: '7d' };
+function historySection(id) {
+  if (!useQuest()) return null;
+  const chart = h('div', { class: 'price-chart' }, h('div', { class: 'muted small', text: uiText("Yükleniyor…") }));
+  const info = h('div', { class: 'small' });
+  const buttons = ['24h', '7d', '30d'].map(r => h('button', { class: 'btn small' + (historyRange.value === r ? ' on' : ''), text: { '24h': uiText("24s"), '7d': uiText("7g"), '30d': uiText("30g") }[r],
+    onclick: () => { historyRange.value = r; buttons.forEach(b => b.classList.toggle('on', b === buttons[['24h', '7d', '30d'].indexOf(r)])); load(); } }));
+  const load = async () => {
+    const range = historyRange.value;
+    const [local, world] = await Promise.all([loadHistory(id, false, range).catch(() => null), loadHistory(id, true, range).catch(() => null)]);
+    if (!chart.isConnected || range !== historyRange.value) return;
+    if (!local?.length && !world?.length) { chart.replaceChildren(h('div', { class: 'muted small', text: uiText("Bu dönem için ilan geçmişi yok.") })); info.replaceChildren(); return; }
+    drawChart(chart, [{ name: 'Local', cls: 'local', points: local || [] }, { name: 'World', cls: 'world', points: world || [] }], range);
+    const lines = [];
+    for (const [name, pts] of [['Local', local], ['World', world]]) {
+      if (!pts?.length) continue;
+      const { kept, dropped } = Planner.trimOutliers(pts);
+      const lows = kept.map(p => p.low);
+      lines.push(h('div', {}, h('strong', { text: name + ': ' }), fill("en düşük {low} · en yüksek {high} · ortalama {avg}", { low: fmt(Math.min(...lows)), high: fmt(Math.max(...lows)), avg: fmt(lows.reduce((a, b) => a + b, 0) / lows.length) }),
+        dropped.length ? h('span', { class: 'muted', title: uiText("Ortancanın 3 katından pahalı ya da 3'te birinden ucuz saatler (yanlış fiyat veya olası RMT) hesaba katılmadı."), text: ' · ' + fill("{n} uç saat hariç", { n: dropped.length }) }) : null));
+    }
+    if (range !== '24h' && local?.length) {
+      const ch = Planner.cheapestHour(local);
+      if (ch && ch.saving > 0.5) lines.push(h('div', { class: 'good', text: fill("En ucuz saat (Local): {hour}:00 civarı · ortalama {avg}, günün ortalamasından {pct} ucuz. En pahalı: {worst}:00.", {
+        hour: String(ch.hour).padStart(2, '0'), avg: fmt(ch.avg), pct: uiPercent((100 * ch.saving / ch.overall).toFixed(1)), worst: String(ch.worstHour).padStart(2, '0') }) }));
+    }
+    info.replaceChildren(...lines);
+  };
+  load();
+  return [h('h3', {}, h('span', { text: uiText("Fiyat geçmişi") }), h('span', { class: 'range-buttons' }, buttons)), chart, info,
+    h('div', { class: 'small muted', text: uiText("Saatlik en ucuz ilan fiyatı (Questlog). Tamamlanan satışlar yayınlanmıyor.") })];
+}
+// Simple SVG line chart; hovering shows the nearest hour.
+function drawChart(box, series, range) {
+  const W = 320, H = 130, L = 46, R = 6, T = 8, B = 20;
+  const all = series.flatMap(s => s.points);
+  const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t));
+  const scale = Planner.trimOutliers(all).kept;
+  let lo = Math.min(...scale.map(p => p.low)), hi = Math.max(...scale.map(p => p.low));
+  if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
+  const x = t => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
+  const y = v => T + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - T - B);
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+  const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart-svg' });
+  for (const v of [hi, (hi + lo) / 2, lo]) {
+    svg.append(mk('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), mk('text', { x: L - 4, y: y(v) + 3, 'text-anchor': 'end', class: 'axis' }, fmt(v)));
+  }
+  const day = t => new Date(t).toLocaleString(uiText("tr-TR"), range === '24h' ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit' });
+  svg.append(mk('text', { x: L, y: H - 5, class: 'axis' }, day(t0)), mk('text', { x: W - R, y: H - 5, 'text-anchor': 'end', class: 'axis' }, day(t1)));
+  for (const s of series) {
+    if (!s.points.length) continue;
+    svg.append(mk('polyline', { points: s.points.map(p => `${x(p.t).toFixed(1)},${y(p.low).toFixed(1)}`).join(' '), class: 'line ' + s.cls }));
+  }
+  const cursor = mk('line', { y1: T, y2: H - B, class: 'cursor', visibility: 'hidden' });
+  svg.append(cursor);
+  const legend = () => series.filter(s => s.points.length).map(s => h('span', { class: 'legend ' + s.cls, text: '● ' + s.name + '  ' }));
+  const tip = h('div', { class: 'chart-tip small muted' }, legend());
+  svg.addEventListener('mousemove', (e) => {
+    const r = svg.getBoundingClientRect();
+    const t = t0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (t1 - t0);
+    const near = series.map(s => s.points.length ? [s, s.points.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))] : null).filter(Boolean);
+    if (!near.length) return;
+    cursor.setAttribute('x1', x(near[0][1].t)); cursor.setAttribute('x2', x(near[0][1].t)); cursor.setAttribute('visibility', 'visible');
+    tip.textContent = new Date(near[0][1].t).toLocaleString(uiText("tr-TR"), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' +
+      near.map(([s, p]) => `${s.name} ${fmt(p.low)}${p.listings != null ? ` (${p.listings}${uiText(" ilan")})` : ''}`).join(' · ');
+  });
+  svg.addEventListener('mouseleave', () => { cursor.setAttribute('visibility', 'hidden'); tip.replaceChildren(...legend()); });
+  box.replaceChildren(svg, tip);
+}
+
+// ---------- profit log ----------
+function ledgerList() { return state.store.ledger || []; }
+async function addLedger(entries) { await patch({ ledger: [...ledgerList(), ...entries] }); }
+function ledgerForm(initialId, onSaved) {
+  let picked = initialId ? String(initialId) : null;
+  const label = h('strong', { text: picked ? marketName(picked) : uiText("ürün seçilmedi") });
+  const kind = h('select', {}, h('option', { value: 'buy', text: uiText("Alış") }), h('option', { value: 'sell', text: uiText("Satış") }));
+  const market = h('select', {}, ['server', 'world', 'npc', 'other'].map(m => h('option', { value: m, text: MARKET_LABEL()[m] })));
+  const qty = h('input', { type: 'number', min: '1', step: '1', value: 1, class: 'qty-in' });
+  const unit = h('input', { type: 'number', min: '0', step: '1', placeholder: uiText("Birim fiyat"), class: 'qty-in wide-in' });
+  const pad = n => String(n).padStart(2, '0');
+  const d = new Date();
+  const when = h('input', { type: 'datetime-local', value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` });
+  const prefill = () => { if (!picked) return; const p = snapshotPrice(picked, market.value === 'world' ? 'world' : 'server'); if (p != null) unit.value = p; };
+  market.addEventListener('change', prefill);
+  const picker = localItemPicker(id => { picked = id; label.textContent = marketName(id); prefill(); });
+  prefill();
+  const save = async () => {
+    const q = Math.floor(Number(qty.value)), u = Number(unit.value), at = new Date(when.value);
+    if (!picked) { toast(uiText("Önce bir ürün seç.")); return; }
+    if (!(q > 0) || !(u >= 0) || unit.value === '' || isNaN(at)) { toast(uiText("Adet, fiyat ve tarihi kontrol et.")); return; }
+    await addLedger([{ id: uid(), at: at.toISOString(), itemId: picked, kind: kind.value, market: market.value, qty: q, unit: u }]);
+    toast(uiText("Kaydedildi"));
+    onSaved?.();
+  };
+  return h('div', { class: 'box ledger-form' },
+    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Ürün:") }), label), picker,
+    h('div', { class: 'row wrap' }, kind, market, h('span', { class: 'muted', text: uiText("Adet") }), qty, unit, when,
+      h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: save })),
+    h('div', { class: 'small muted', text: uiText("Satışlarda vergi düşülür: Local %10, World %20. NPC ve Diğer vergisizdir.") }));
+}
+function openLedger(initialId) {
+  const body = h('div', { class: 'ledger' });
+  const draw = () => {
+    const sum = Planner.summarizeLedger(ledgerList());
+    const card = (title, b) => h('div', { class: 'ledger-card' }, h('small', { text: title }),
+      h('div', { class: 'big ' + (b.net >= 0 ? 'good' : 'bad'), text: (b.net >= 0 ? '+' : '') + fmt(b.net) }),
+      h('div', { class: 'small muted', text: fill("harcanan {spent} · kazanılan {earned} · {n} kayıt", { spent: fmt(b.spent), earned: fmt(b.earned), n: b.count }) }));
+    const table = (rows, keyText) => h('table', { class: 'shop-table' },
+      h('thead', {}, h('tr', {}, [keyText, uiText("Harcanan"), uiText("Kazanılan (net)"), uiText("Kâr")].map(t => h('th', { text: t })))),
+      h('tbody', {}, rows.map(r => h('tr', {}, h('td', { text: r.label }), h('td', { class: 'num', text: fmt(r.spent) }), h('td', { class: 'num', text: fmt(r.earned) }),
+        h('td', { class: 'num ' + (r.net >= 0 ? 'pos' : 'neg'), text: (r.net >= 0 ? '+' : '') + fmt(r.net) })))));
+    const dayLabel = k => new Date(k + 'T12:00').toLocaleDateString(uiText("tr-TR"), { weekday: 'short', day: '2-digit', month: '2-digit' });
+    const entries = [...ledgerList()].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 200);
+    body.replaceChildren(
+      h('div', { class: 'ledger-cards' }, card(uiText("Bugün"), sum.today), card(uiText("Bu hafta"), sum.week), card(uiText("Toplam"), sum.all)),
+      ledgerForm(initialId, draw),
+      ledgerList().length ? h('div', { class: 'shop-grid' },
+        h('div', {}, h('h3', { text: uiText("Günlük") }), table(sum.days.slice(0, 14).map(d => ({ ...d, label: dayLabel(d.key) })), uiText("Gün")),
+          h('h3', { text: uiText("Haftalık") }), table(sum.weeks.slice(0, 8).map(w => ({ ...w, label: fill("{d} haftası", { d: dayLabel(w.key) }) })), uiText("Hafta"))),
+        h('div', {}, h('h3', { text: uiText("Kayıtlar") }), h('table', { class: 'shop-table' },
+          h('thead', {}, h('tr', {}, [uiText("Tarih"), uiText("Ürün"), uiText("İşlem"), uiText("Adet"), uiText("Birim"), uiText("Net"), ''].map(t => h('th', { text: t })))),
+          h('tbody', {}, entries.map(e => { const v = Planner.entryValue(e); return h('tr', {},
+            h('td', { class: 'small', text: new Date(e.at).toLocaleString(uiText("tr-TR"), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }),
+            h('td', { text: marketName(e.itemId) }),
+            h('td', { text: `${e.kind === 'sell' ? uiText("Satış") : uiText("Alış")} · ${MARKET_LABEL()[e.market] || e.market}` }),
+            h('td', { class: 'num', text: fmt(e.qty) }), h('td', { class: 'num', text: fmt(e.unit) }),
+            h('td', { class: 'num ' + (v >= 0 ? 'pos' : 'neg'), text: (v >= 0 ? '+' : '') + fmt(v) }),
+            h('td', {}, h('button', { class: 'btn small danger', text: '✕', title: uiText("Sil"), onclick: async () => { await patch({ ledger: ledgerList().filter(x => x.id !== e.id) }); draw(); } }))); })))))
+        : h('div', { class: 'muted', text: uiText("Henüz kayıt yok. Yaptığın alım ve satışları buraya yaz, gün ve hafta bazında kârını gösterir.") }));
+    initialId = null;
+  };
+  modal(uiText("Kâr takibi"), body, [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  document.querySelector('.modal').classList.add('wide');
+  draw();
+}
+
+// ---------- Odyle watch ----------
+const WATCH_ITEMS = ['610610013']; // Odyle
+const WATCH_SHARE = 0.1; // alert inside the cheapest 10% of the last 7 days
+async function watchStanding(id, market) {
+  const points = await loadHistory(id, market === 'world', '7d');
+  return Planner.priceStanding(snapshotPrice(id, market), points, WATCH_SHARE);
+}
+async function checkWatch() {
+  if (!useQuest() || !savedMarket()) return;
+  for (const id of WATCH_ITEMS) for (const market of ['server', 'world']) {
+    const st = await watchStanding(id, market).catch(() => null);
+    const key = `watch:${serverKey()}:${id}:${market}`;
+    if (!st) continue;
+    if (!st.cheap) { localStorage.removeItem(key); continue; }
+    if (localStorage.getItem(key)) continue; // told once; re-arms when the price leaves the cheap zone
+    localStorage.setItem(key, String(st.current));
+    const title = fill("{name} almalısın, şu an çok ucuz!", { name: marketName(id) });
+    const body = fill("{market} {price} · son 7 günün en ucuz %10'unda (7 gün: {low} – {high}, ortanca {median})", {
+      market: MARKET_LABEL()[market], price: fmt(st.current), low: fmt(st.low), high: fmt(st.high), median: fmt(st.median) });
+    showToolPopup(key, title, body, () => openWatch(id));
+    window.api.notify(title, body).catch(() => {});
+  }
+  updateToolBadges();
+}
+async function openWatch(id = WATCH_ITEMS[0]) {
+  const body = h('div', { class: 'watch' }, h('div', { class: 'muted', text: uiText("Yükleniyor…") }));
+  modal(fill("{name} · son 7 gün", { name: marketName(id) }), body, [
+    h('button', { class: 'btn', text: uiText("Craft ağacını aç"), onclick: () => { closeModal(); openItem(id); } }),
+    h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  if (!useQuest()) { body.replaceChildren(h('div', { class: 'muted', text: uiText("Ayarlar bölümünden çevrimiçi fiyatları aç.") })); return; }
+  const cards = [];
+  for (const market of ['server', 'world']) {
+    const st = await watchStanding(id, market).catch(() => null);
+    const now = snapshotPrice(id, market);
+    cards.push(h('div', { class: 'watch-card' + (st?.cheap ? ' cheap' : '') },
+      h('small', { text: MARKET_LABEL()[market] }),
+      h('div', { class: 'big', text: fmt(now) }),
+      st ? [
+        h('div', { class: st.cheap ? 'good' : 'muted', text: st.cheap ? uiText("Şu an çok ucuz, almalısın!") : fill("Son 7 günde saatlerin {pct} kadarında daha ucuzdu", { pct: uiPercent(Math.round(st.rank * 100)) }) }),
+        h('div', { class: 'kv small' },
+          h('span', { class: 'k', text: uiText("7 gün en düşük") }), h('span', { class: 'v', text: fmt(st.low) }),
+          h('span', { class: 'k', text: uiText("7 gün en yüksek") }), h('span', { class: 'v', text: fmt(st.high) }),
+          h('span', { class: 'k', text: uiText("7 gün ortanca") }), h('span', { class: 'v', text: fmt(st.median) }),
+          h('span', { class: 'k', text: uiText("7 gün ortalama") }), h('span', { class: 'v', text: fmt(st.avg) }),
+          h('span', { class: 'k', text: uiText("En ucuz %10 sınırı") }), h('span', { class: 'v good', text: fmt(st.threshold) }))
+      ] : h('div', { class: 'muted small', text: now == null ? uiText("Şu an ilan yok.") : uiText("7 günlük geçmiş alınamadı.") })));
+  }
+  if (!body.isConnected) return;
+  const chart = h('div', { class: 'price-chart' });
+  body.replaceChildren(h('div', { class: 'watch-cards' }, cards), chart,
+    h('div', { class: 'small muted', text: uiText("Fiyat son 7 günün saatlik en ucuz ilanlarının en ucuz %10'una girince ekrana kart ve Windows bildirimi gelir. Fiyatlar her yenilendiğinde kontrol edilir.") }));
+  const [local, world] = await Promise.all([loadHistory(id, false, '7d').catch(() => []), loadHistory(id, true, '7d').catch(() => [])]);
+  if (chart.isConnected && (local.length || world.length)) drawChart(chart, [{ name: 'Local', cls: 'local', points: local }, { name: 'World', cls: 'world', points: world }], '7d');
+}
+
+// ---------- wiring ----------
+function updateToolBadges() {
+  const set = (sel, n) => { const b = $(sel); if (b) b.dataset.count = n ? String(n) : ''; };
+  set('#shoppingBtn', shoppingState().targets.length);
+  set('#alertsBtn', alertsList().filter(a => a.triggered).length);
+  const watch = $('#watchBtn');
+  if (watch) {
+    const id = WATCH_ITEMS[0], p = snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world');
+    watch.textContent = 'Odyle' + (p != null ? ' · ' + fmt(p) : '');
+  }
+}
+// Called by app.js after new prices are loaded.
+function onPricesLoaded() {
+  historyCache.clear();
+  updateToolBadges();
+  checkPriceAlerts();
+  checkWatch();
+}
+// Extra detail-panel sections, called by renderDetail.
+function detailTools(id) {
+  return [
+    historySection(id),
+    batchSection(id),
+    alertSection(id),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn small', text: uiText("Kâr takibine kaydet"), onclick: () => openLedger(id) }))
+  ].flat(Infinity).filter(Boolean);
+}
+$('#shoppingBtn').addEventListener('click', openShopping);
+$('#alertsBtn').addEventListener('click', openAlerts);
+$('#ledgerBtn').addEventListener('click', () => openLedger());
+$('#watchBtn').addEventListener('click', () => openWatch());

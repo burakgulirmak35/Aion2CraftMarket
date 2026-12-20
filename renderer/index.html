@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.10.2</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.11.0</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -29,6 +29,10 @@
       <button id="tradeBtn" class="btn trade-btn">Al-Sat Fırsatları</button>
       <button id="suggestBtn" class="btn suggest" title="En kârlı 50 ürünü göster">★ Öner bana</button>
       <button id="questBtn" class="btn" title="Bakarma · İlk 50 tarifi çevrimiçi ara">Çevrimiçi ara</button><button id="profitBtn" class="btn primary" title="Son fiyatlarla kâra göre sıralanmış ürünleri göster">Kâr Sıralaması</button>
+      <button id="shoppingBtn" class="btn count-btn" title="Craft için alınacak malzemeler">🛒 Alışveriş</button>
+      <button id="alertsBtn" class="btn count-btn" title="Fiyat alarmları">🔔 Alarmlar</button>
+      <button id="ledgerBtn" class="btn" title="Alım satımlarını kaydet, gün ve hafta bazında kârını gör">📒 Kâr takibi</button>
+      <button id="watchBtn" class="btn watch-btn" title="Odyle · son 7 gün ve şu anki fiyat">Odyle</button>
     </div>
     <div class="topbar-group right">
       <button id="importBtn" class="btn ghost" title="Tarif dosyası içe aktar">İçe aktar</button>
@@ -95,8 +99,10 @@
   <div id="toast" class="toast"></div>
 
   <script src="cost.js"></script>
+  <script src="planner.js"></script>
   <script src="language.js"></script>
   <script src="app.js"></script>
+  <script src="planning.js"></script>
 </body>
 </html>
 

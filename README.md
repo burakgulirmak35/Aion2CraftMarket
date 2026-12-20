@@ -52,6 +52,16 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.11.0 · Planlama araçları
+
+- **Alışveriş listesi (🛒):** Craft edeceğin ürünleri ve adetlerini ekle. Bütün malzemeler, adetler, nereden alınacağı (Server, World, NPC) ve toplam maliyet tek listede çıkar. Daha ucuzsa alt malzemeler de craft edilir ve craft sırası gösterilir. Aldıklarını işaretle, istersen kâr takibine alış olarak yaz.
+- **Toplu craft:** Ürün detayında adet gir (örn. 10). Maliyet, vergi sonrası satış ve kâr o adede göre hesaplanır. Gereken adet ilan sayısından fazlaysa fazlası 7 günlük medyan fiyattan tahmin edilir ve uyarı çıkar.
+- **Fiyat alarmı (🔔):** "Targena Local 3.000 altına düşerse" gibi alarm kur. Fiyatlar her yenilendiğinde kontrol edilir; tetiklenince ekranda kart ve Windows bildirimi çıkar.
+- **Fiyat geçmişi:** Ürün detayında 24 saat, 7 gün ve 30 günlük Local ve World fiyat grafiği, en ucuz saat önerisi. Aşırı uç ilanlar (yanlış fiyat, olası RMT) istatistiklere katılmaz.
+- **Kâr takibi (📒):** Alım ve satımlarını kaydet. Bugün, bu hafta ve toplam kâr ile günlük ve haftalık tablo gösterilir. Satışlarda Local %10, World %20 vergi düşülür.
+- **Odyle düğmesi:** Son 7 günün en düşük, en yüksek, ortanca fiyatı ve şu anki fiyat. Fiyat son 7 günün en ucuz %10'una girince "Odyle almalısın, şu an çok ucuz" kartı ve bildirimi çıkar.
+- Server ile World arası al-sat listesi zaten **Al-Sat Fırsatları** panelinde.
+
 ## 0.10.2 · Craft ağacında zoom
 
 - Ctrl + fare tekerleği imlecin olduğu yere yakınlaştırır/uzaklaştırır (%30 – %200). Ctrl + / Ctrl − / Ctrl 0 klavyeden de çalışır.

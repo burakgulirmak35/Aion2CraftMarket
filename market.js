@@ -119,4 +119,14 @@ async function fetchItemRange(itemId, serverId, getJson) {
   }
   return high ? {low, high} : null;
 }
-module.exports = {fetchMarkets,fetchRanges,fetchItemRange};
+// Hourly cheapest-listing history for one item: points are [timestamp, low, high, average, listings].
+const HISTORY_RANGES=['24h','7d','30d'];
+async function fetchItemHistory(itemId, serverId, range, getJson) {
+  if (![itemId, serverId].every(n => Number.isSafeInteger(n) && n > 0) || !HISTORY_RANGES.includes(range))
+    throw Error('Invalid item, server or range');
+  const input = JSON.stringify({itemId, serverId, market:'market', range});
+  const data = (await getJson(base + 'getItemHistory?input=' + encodeURIComponent(input)))?.result?.data;
+  if (!Array.isArray(data?.points)) throw Error('Invalid price history');
+  return data.points.filter(p => Array.isArray(p) && p.length >= 2).map(p => p.slice(0, 5).map(Number));
+}
+module.exports = {fetchMarkets,fetchRanges,fetchItemRange,fetchItemHistory};

@@ -84,6 +84,7 @@ function resetMarket(){
   state.market.clear();
   profitState.rows=null; profitState.at=null; profitState.open.clear();
   loadSavedPrices();
+  if (typeof onPricesLoaded === 'function') onPricesLoaded();
 }
 async function loadQuest(){
   try { await ensureFreshPrices(); }
@@ -332,7 +333,7 @@ function engineRecipes() {
   const all = { ...state.store.recipes };
   for (const [id, routes] of state.morphs) {
     all[id] = [...(all[id] || []), ...routes.map(r => ({ id: 'morph:' + r.input, type: 'convert', name: 'Substance Morph', morph: true,
-      outputQty: r.outputQty, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
+      outputQty: r.outputQty, bound: !!r.bound, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
   }
   return all;
 }
@@ -632,6 +633,7 @@ function renderDetail() {
     ),
     ['server', 'world'].map(where => { const r = rmtRisk(id, mk, where, engine); return r ? h('div', { class: 'rmt-note', text: '⚠ ' + (where === 'world' ? 'World · ' : 'Local · ') + rmtTitle(r) }) : null; }),
     morphHint(id),
+    typeof detailTools === 'function' ? detailTools(id) : null,
     h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Elle fiyat") }), manualInput, man != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { manualInput.value = ''; saveManual(); } }) : null),
     h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("World fiyatı") }), worldIn, wMan != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { worldIn.value = ''; saveWorld(); } }) : null),
     h('div', { class: 'small muted', text: uiText("Elle fiyat bu server için market fiyatının yerine geçer. World fiyatı %20 vergiyle hesaplanır, alışta ve satışta hangisi iyiyse o kullanılır.") }),
@@ -1372,6 +1374,7 @@ async function boot() {
   await loadMorphs();
   loadSavedPrices();
   renderAll();
+  if (typeof onPricesLoaded === 'function') onPricesLoaded();
   if (useQuest()) loadQuest().then(() => { if (state.store.settings.autoRefresh !== false) showSuggestionPopup(); });
   scheduleAutoRefresh();
   $('#regionSelect').addEventListener('change', onServerChange);

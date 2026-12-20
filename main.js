@@ -1,5 +1,5 @@
 // Aion2 Craft Market - Electron main process
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -225,6 +225,24 @@ function registerIpc() {
     if (event.sender !== mainWin.webContents || priceSource !== 'questlog') throw Error('Market unavailable');
     const marketId = world ? store.questPrices?.[region + '-' + serverId]?.worldId : serverId;
     return require('./market').fetchItemRange(Number(itemId), Number(marketId), getJson);
+  });
+  ipcMain.handle('price:history', (event, itemId, world, range) => {
+    const {priceSource, region, serverId} = store.settings;
+    if (event.sender !== mainWin.webContents || priceSource !== 'questlog') throw Error('Market unavailable');
+    const marketId = world ? store.questPrices?.[region + '-' + serverId]?.worldId : serverId;
+    if (!marketId) throw Error('World Market unknown');
+    return require('./market').fetchItemHistory(Number(itemId), Number(marketId), String(range), getJson);
+  });
+  // Price alerts: a Windows notification, and the taskbar button flashes while the window is in the background.
+  ipcMain.handle('notify:show', (event, title, body) => {
+    if (event.sender !== mainWin.webContents) return false;
+    const text = v => String(v ?? '').slice(0, 300);
+    if (!mainWin.isFocused()) mainWin.flashFrame(true);
+    if (!Notification.isSupported()) return false;
+    const n = new Notification({ title: text(title), body: text(body) });
+    n.on('click', () => { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); });
+    n.show();
+    return true;
   });
   ipcMain.handle('price:ranges', () => {
     if (store.settings.priceSource !== 'questlog') throw Error('Otomatik fiyatlar kapalı');

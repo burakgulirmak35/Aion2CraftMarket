@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('api', {
   questMarkets: source => ipcRenderer.invoke('price:questMarkets',source),
   itemRange: (id, world) => ipcRenderer.invoke('price:itemRange', id, world),
   priceRanges: () => ipcRenderer.invoke('price:ranges'),
+  priceHistory: (id, world, range) => ipcRenderer.invoke('price:history', id, world, range),
+  notify: (title, body) => ipcRenderer.invoke('notify:show', title, body),
 
   exportData: () => ipcRenderer.invoke('data:export'),
   importData: () => ipcRenderer.invoke('data:import'),
