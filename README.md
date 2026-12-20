@@ -54,7 +54,7 @@ Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama ge�
 
 ## 0.11.1 · Karşılama kartı
 
-- Uygulama açılırken Burak Gülırmak'tan bir merhaba kartı çıkar (8 saniye sonra ya da tıklayınca kapanır).
+- Uygulama açılırken Burak Gülırmak'tan bir merhaba kartı çıkar ("Thank you!" düğmesine basmadan uygulama başlamaz).
 
 ## 0.11.0 · Planlama araçları
 
