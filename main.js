@@ -200,7 +200,12 @@ let mainWin = null;
 function registerIpc() {
   ipcMain.handle('trade:catalog',()=>require('./data/trade-catalog.json'));
   ipcMain.handle('morph:routes',()=>require('./data/morph.json').routes);
-  ipcMain.handle('store:get', () => store);
+  // Prices saved by an older version may list items that have no name yet: look them up before the first render.
+  ipcMain.handle('store:get', async () => {
+    const ids = Object.values(store.questPrices || {}).flatMap(p => Object.keys(p?.prices || {}));
+    await Promise.race([fillMissingNames(ids).catch(e => console.warn('item names:', e.message)), new Promise(r => setTimeout(r, 8000))]);
+    return store;
+  });
   ipcMain.handle('store:patch', (_e, patch) => {
     // patch: { settings?, items?, recipes?, sources?, manualPrices?, favorites? } - shallow merge per top-level key
     for (const [k, v] of Object.entries(patch || {})) {
