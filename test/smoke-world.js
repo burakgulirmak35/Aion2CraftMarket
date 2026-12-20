@@ -1,8 +1,9 @@
 // Smoke: profit table with the user's real saved prices, World price input and ingredient breakdown.
 const { app } = require('electron');
 const fs = require('fs'); const path = require('path');
-const dir = '/tmp/a2smokeW'; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+const dir = require('path').join(require('os').tmpdir(),'a2smokeW'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
 app.setPath('userData', dir);
+if (!process.env.DATA) { console.log('smoke-world: set DATA to a saved aion2-data.json'); app.exit(0); return; }
 fs.copyFileSync(process.env.DATA, path.join(dir, 'aion2-data.json'));
 require('../main.js');
 app.on('browser-window-created', (_e, win) => {
@@ -17,10 +18,10 @@ app.on('browser-window-created', (_e, win) => {
     await js(`document.querySelector('.profit tbody tr').click(); 1`);
     await new Promise(r => setTimeout(r, 500));
     console.log('SMOKE', await js(`JSON.stringify({rows: document.querySelectorAll('.profit tbody > tr').length, detail: document.querySelectorAll('.ing-table tbody tr').length, chips:[...document.querySelectorAll('.ing-table .chip-where')].map(c=>c.textContent), first: document.querySelector('.profit tbody tr').innerText.replace(/\\s+/g,' ').slice(0,200), world: state.store.manualWorldPrices})`));
-    fs.writeFileSync('/tmp/smokeW.png', (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(require('path').join(require('os').tmpdir(),'smokeW.png'), (await win.webContents.capturePage()).toPNG());
     await js(`closeModal(); openItem('610710009'); 1`);
     await new Promise(r => setTimeout(r, 800));
-    fs.writeFileSync('/tmp/smokeW2.png', (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(require('path').join(require('os').tmpdir(),'smokeW2.png'), (await win.webContents.capturePage()).toPNG());
     app.quit();
   });
 });

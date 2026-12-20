@@ -344,7 +344,17 @@ const englishLabels = {
   "Geçersiz sayfa": "Invalid page",
   "Aion2.exchange üzerinde bu sunucu bulunamadı.": "This server was not found on Aion2.exchange.",
   "24s ": "24h ",
-  "Aion2.exchange ilan listesi tamamlanamadı.": "Could not complete the Aion2.exchange listing download."
+  "Aion2.exchange ilan listesi tamamlanamadı.": "Could not complete the Aion2.exchange listing download.",
+  "{name} al ve Morph yap": "Buy {name} and morph",
+  "Doğrudan {name} al": "Buy {name} directly",
+  "Morph ile elde edilebilir": "Can be obtained by morph",
+  "Fiyat eksik, karşılaştırma yapılamadı.": "Missing prices, so the routes could not be compared.",
+  "Fiyatlar eşit. Morph gerekmez.": "Same price. Skip the morph.",
+  "{name} adet başına {diff} Kina daha ucuz": "{name} is {diff} Kina cheaper per unit",
+  "Fiyatlar adet başına. ": "Prices per unit. ",
+  "Morph bağlı (bound) item verir. Tarifin bağlı malzeme kabul ettiğini kontrol et.": "Morph gives bound items. Check that the recipe accepts bound materials.",
+  "Olası RMT": "Possible RMT",
+  "Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.": "Possible RMT: only {count} listings at {ratio}× the expected price (~{expected}). Players rarely buy at this price; it may be listed for real-money trading."
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';

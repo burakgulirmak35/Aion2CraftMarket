@@ -199,6 +199,7 @@ let mainWin = null;
 // ---------- IPC ----------
 function registerIpc() {
   ipcMain.handle('trade:catalog',()=>require('./data/trade-catalog.json'));
+  ipcMain.handle('morph:routes',()=>require('./data/morph.json').routes);
   ipcMain.handle('store:get', () => store);
   ipcMain.handle('store:patch', (_e, patch) => {
     // patch: { settings?, items?, recipes?, sources?, manualPrices?, favorites? } - shallow merge per top-level key

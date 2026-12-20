@@ -1,0 +1,55 @@
+// Morph arrow card, morph-aware costs and the possible-RMT flag (offline fixture, no network).
+const {app}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const dir=fs.mkdtempSync(path.join(app.getPath('temp'),'aion-morph-'));
+app.setPath('userData',dir);
+const prices={
+  610670042:{price:4200,worldPrice:7490,ok:true},   // Targena
+  610610013:{price:4499,worldPrice:4588,ok:true},   // Odyle
+  610670046:{price:5000,worldPrice:null,ok:true}    // Fresh Targena: 1 -> 3 Targena
+};
+const market={at:new Date().toISOString(),prices};
+fs.writeFileSync(path.join(dir,'aion2-data.json'),JSON.stringify({settings:{autoRefresh:false},questPrices:{'EU-1316':market}}));
+global.fetch=async()=>{throw Error('offline fixture')};
+require('../main');
+setTimeout(()=>app.exit(2),30000);
+app.on('browser-window-created',(_,win)=>{
+  win.hide();
+  win.webContents.once('did-finish-load',async()=>{
+    const js=code=>win.webContents.executeJavaScript(code);
+    try{
+      for (let i=0;i<60;i++){
+        if(await js("state.market.has('610670046') && state.morphs.size>0")) break;
+        await new Promise(r=>setTimeout(r,50));
+      }
+      await js('openItem("510126003")');
+      const hint=()=>js("document.querySelector('#tree .morph-hint')?.innerText || ''");
+      let text=await hint();
+      console.log(text);
+      for(const value of ['Fresh Targena al ve Morph yap','1.667','×3','→']) assert(text.includes(value),value);
+      // the cost engine uses the morph route
+      const cost=await js("JSON.stringify(CostEngine.createEngine({recipes:engineRecipes(),priceOf}).itemCost('610670042'))");
+      const c=JSON.parse(cost);
+      assert.equal(c.bestRecipeId,'morph:610670046'); assert.equal(Math.round(c.best),1667);
+
+      await js("state.market.delete('610670046');renderTree()");
+      text=await hint();
+      assert.match(text,/Doğrudan Targena al/); assert.match(text,/299 Kina/);
+      await js("state.market.get('610610013').worldPrice=3000;renderTree()");
+      text=await hint();
+      for(const value of ['Odyle al ve Morph yap','3.000','1.200']) assert(text.includes(value),value);
+      await js("setLanguage('en');renderTree()");
+      assert.match(await hint(),/Buy Odyle and morph/);
+      await js("state.market.delete('610610013');state.market.delete('610670042');renderTree()");
+      text=await hint();
+      assert.match(text,/Missing prices/); assert.match(text,/no price/);
+
+      // possible RMT: 1 listing at 10x the 7 day median; many listings are fine
+      const rmt=await js("JSON.stringify([rmtRisk('1',{price:1000000,listings:1,median7d:100000},'server'), rmtRisk('1',{price:1000000,listings:8,median7d:100000},'server'), rmtRisk('1',{worldPrice:900000,worldListings:2,price:200000},'world')])");
+      const [a,b,w]=JSON.parse(rmt);
+      assert.equal(Math.round(a.ratio),10); assert.equal(b,null); assert.equal(w.where,'world');
+      console.log('morph + RMT smoke passed');
+      app.exit(0);
+    }catch(error){console.error(error);app.exit(1)}
+  });
+});

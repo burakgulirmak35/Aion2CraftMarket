@@ -309,6 +309,89 @@ function openItem(id) {
   if (useQuest()) loadQuest();
 }
 
+// ---------- Substance Morph ----------
+// Routes live in data/morph.json: inputQty of input -> outputQty of output (e.g. 1 Fresh Targena -> 3 Targena).
+// They count as an extra way to obtain the output in every cost calculation.
+state.morphs = new Map(); // output id -> [route]
+async function loadMorphs() {
+  const routes = await window.api.morphRoutes().catch(() => []);
+  state.morphs = new Map();
+  for (const r of routes || []) {
+    const route = { output: String(r.output), input: String(r.input), inputQty: Math.max(1, Number(r.inputQty) || 1),
+      outputQty: Math.max(1, Number(r.outputQty) || 1), level: r.level || null, bound: !!r.bound };
+    if (!state.morphs.has(route.output)) state.morphs.set(route.output, []);
+    state.morphs.get(route.output).push(route);
+  }
+}
+function morphInputIds() { return new Set([...state.morphs.values()].flat().map(r => r.input)); }
+// Store recipes plus morph routes, for the cost engine only (morphs are not editable recipes).
+function engineRecipes() {
+  if (!state.morphs.size) return state.store.recipes;
+  const all = { ...state.store.recipes };
+  for (const [id, routes] of state.morphs) {
+    all[id] = [...(all[id] || []), ...routes.map(r => ({ id: 'morph:' + r.input, type: 'convert', name: 'Substance Morph', morph: true,
+      outputQty: r.outputQty, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
+  }
+  return all;
+}
+function isMorphRecipe(recipeId) { return String(recipeId || '').startsWith('morph:'); }
+function fill(key, vars) { return Object.entries(vars).reduce((t, [k, v]) => t.replaceAll('{' + k + '}', v), uiText(key)); }
+
+// Arrow card: buy the item directly or buy the morph input and morph it. Shown even when prices are missing.
+function morphHint(id) {
+  const routes = state.morphs.get(String(id));
+  if (!routes) return null;
+  const name = item(id).name;
+  const place = where => where === 'server' ? 'Local' : WHERE_TR[where] || '';
+  const direct = buyPrice(id);
+  const options = routes.map(r => {
+    const p = buyPrice(r.input);
+    return { ...r, name: item(r.input).name, unit: p == null ? null : p * r.inputQty / r.outputQty, where: buySource(r.input) };
+  });
+  const priced = options.filter(o => o.unit != null).sort((a, b) => a.unit - b.unit);
+  const best = priced[0] || null;
+  const better = best != null && (direct == null || best.unit < direct);
+  const comparable = best != null && direct != null;
+  const action = better ? fill("{name} al ve Morph yap", { name: best.name })
+    : direct != null ? fill("Doğrudan {name} al", { name }) : uiText("Morph ile elde edilebilir");
+  let reason;
+  if (!comparable) reason = uiText("Fiyat eksik, karşılaştırma yapılamadı.");
+  else if (Math.abs(direct - best.unit) < 0.5) reason = uiText("Fiyatlar eşit. Morph gerekmez.");
+  else reason = fill("{name} adet başına {diff} Kina daha ucuz", { name: better ? best.name : name, diff: fmt(Math.abs(direct - best.unit)) });
+  const line = (label, value, selected) => h('div', { class: 'morph-price' + (selected ? ' selected-price' : '') },
+    h('span', { text: label }), h('span', { text: value == null ? uiText("fiyat yok") : fmt(value) }));
+  return h('div', { class: 'morph-hint' + (better ? ' better' : '') },
+    h('strong', { text: '→ ' + action }),
+    line(name + (direct != null ? ' · ' + place(buySource(id)) : ''), direct, comparable && !better),
+    options.map(o => line(`${o.name} ×${o.inputQty} → ${name} ×${o.outputQty}${o.where ? ' · ' + place(o.where) : ''}`, o.unit, better && o === best)),
+    h('div', { class: 'morph-saving', text: reason }),
+    h('small', { text: uiText("Fiyatlar adet başına. ") + options.map(o => 'Morph' + (o.level ? ' Lv ' + o.level : '') + ' · ' + o.inputQty + ' → ' + o.outputQty).join(' · ') }),
+    better && best.bound ? h('small', { text: uiText("Morph bağlı (bound) item verir. Tarifin bağlı malzeme kabul ettiğini kontrol et.") }) : null);
+}
+
+// ---------- possible RMT ----------
+// Very few listings at a price far above what the item should cost: often listed for real-money trading,
+// not for players. The expected price is the lowest of the 7 day median, the other market, the last 24 hours
+// and the crafting cost.
+const RMT_MAX_LISTINGS = 2, RMT_RATIO = 3;
+function rmtRisk(id, m, where, engine) {
+  if (!m) return null;
+  const world = where === 'world';
+  if (world ? manualWorldPrice(id) != null : manualPrice(id) != null) return null;
+  const price = world ? m.worldPrice : m.price, count = world ? m.worldListings : m.listings;
+  if (!(price > 0) || count == null || count > RMT_MAX_LISTINGS) return null;
+  const refs = [world ? m.worldMedian7d : m.median7d, world ? m.price : m.worldPrice, world ? null : range24h(id)?.low,
+    engine ? engine.itemCost(id).craft : null].filter(v => v > 0 && v < price);
+  if (!refs.length) return null;
+  const expected = Math.min(...refs);
+  return price >= expected * RMT_RATIO ? { price, expected, count, ratio: price / expected, where } : null;
+}
+function rmtTitle(r) {
+  return fill("Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.",
+    { count: r.count, ratio: r.ratio.toFixed(1), expected: fmt(r.expected) });
+}
+function rmtChip(r) { return r ? h('span', { class: 'rmt-chip', title: rmtTitle(r), text: '⚠ ' + uiText("Olası RMT") }) : null; }
+
 function priceRows(id, cost) {
   const rows = [];
   const man = manualPrice(id);
@@ -331,7 +414,7 @@ function priceRows(id, cost) {
     rows.push(h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: `v ${cost.via === 'craft' ? 'good' : ''}`, text: fmt(cost.craft) }));
   }
   if (cost && cost.best != null && recipesOf(id).length) {
-    rows.push(h('span', { class: 'k', text: uiText("En ucuz yol") }), h('span', { class: 'v good', text: cost.via === 'buy' ? uiText("Satın al") : uiText("Üret") }));
+    rows.push(h('span', { class: 'k', text: uiText("En ucuz yol") }), h('span', { class: 'v good', text: cost.via === 'buy' ? uiText("Satın al") : isMorphRecipe(cost.bestRecipeId) ? 'Morph' : uiText("Üret") }));
   }
   return h('div', { class: 'card-prices' }, rows);
 }
@@ -362,6 +445,7 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
       h('div', { class: `card-name grade-${it.grade}`, text: it.name }),
       h('div', { class: 'card-sub', text: [it.category, qtyLabel].filter(Boolean).join(' · ') }))),
     priceRows(id, cost),
+    morphHint(id),
     cycle ? h('div', { class: 'cycle-note', text: uiText("↻ Döngü: bu item zaten üst dalda var") }) : null
   );
   if (!isRoot && recipes.length && !cycle && depth < MAX_DEPTH) {
@@ -427,7 +511,7 @@ function renderTree() {
   edges = [];
   tree.replaceChildren();
   if (!hasRoot) { $('#edges').replaceChildren(); return; }
-  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf });
+  const engine = CostEngine.createEngine({ recipes: engineRecipes(), priceOf });
   tree.append(itemBranch(state.rootId, [], 0, engine, true).el);
   requestAnimationFrame(drawEdges);
 }
@@ -470,7 +554,7 @@ function renderDetail() {
   const id = state.selectedId;
   if (!id) { panel.replaceChildren(); return; }
   const it = item(id);
-  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf });
+  const engine = CostEngine.createEngine({ recipes: engineRecipes(), priceOf });
   const cost = engine.itemCost(id);
   const mk = state.market.get(String(id));
   const man = manualPrice(id);
@@ -513,8 +597,10 @@ function renderDetail() {
       useQuest() && mk?.worldAt ? [h('span',{class:'k',text:'World · '+mk.worldListings+uiText(" ilan")}),h('span',{class:'v small',text:new Date(mk.worldAt).toLocaleString(uiText("tr-TR"))})] : null,
       bestSell(id) ? [h('span', { class: 'k', text: uiText("En iyi satış yeri") }), h('span', { class: 'v good', text: `${WHERE_TR[bestSell(id).where]} · net ${fmt(bestSell(id).net)}` })] : null,
       h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: 'v', text: fmt(cost.craft) }),
-      h('span', { class: 'k', text: uiText("Hesapta kullanılan") }), h('span', { class: 'v good', text: cost.best == null ? '—' : `${fmt(cost.best)} (${cost.via === 'buy' ? uiText("satın al") : uiText("üret")})` })
+      h('span', { class: 'k', text: uiText("Hesapta kullanılan") }), h('span', { class: 'v good', text: cost.best == null ? '—' : `${fmt(cost.best)} (${cost.via === 'buy' ? uiText("satın al") : isMorphRecipe(cost.bestRecipeId) ? 'Morph' : uiText("üret")})` })
     ),
+    ['server', 'world'].map(where => { const r = rmtRisk(id, mk, where, engine); return r ? h('div', { class: 'rmt-note', text: '⚠ ' + (where === 'world' ? 'World · ' : 'Local · ') + rmtTitle(r) }) : null; }),
+    morphHint(id),
     h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Elle fiyat") }), manualInput, man != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { manualInput.value = ''; saveManual(); } }) : null),
     h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("World fiyatı") }), worldIn, wMan != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { worldIn.value = ''; saveWorld(); } }) : null),
     h('div', { class: 'small muted', text: uiText("Elle fiyat bu server için market fiyatının yerine geçer. World fiyatı %20 vergiyle hesaplanır, alışta ve satışta hangisi iyiyse o kullanılır.") }),
@@ -734,9 +820,10 @@ function loadSavedPrices() {
   const saved = savedMarket();
   if (!saved || !useQuest()) return null;
   const materials=materialIds();
+  const morphIds = morphInputIds();
   for (const [id,v] of Object.entries(saved.prices || {})) {
     // Craftable gear is part of the profit ranking, so its price is kept as well.
-    if(materials.has(id)||isTracked(item(id))||recipesOf(id).length) state.market.set(id,v);
+    if(materials.has(id)||isTracked(item(id))||recipesOf(id).length||morphIds.has(id)) state.market.set(id,v);
   }
   return saved.at;
 }
@@ -786,7 +873,7 @@ function buySource(id) {
   return priceOf(id) == null ? 'gather' : buyWhere(id);
 }
 function computeProfitRows() {
-  const engine = CostEngine.createEngine({ recipes: state.store.recipes, priceOf: profitPriceOf });
+  const engine = CostEngine.createEngine({ recipes: engineRecipes(), priceOf: profitPriceOf });
   const rows = [];
   // Every craftable item: consumables, materials and gear.
   for (const id of Object.keys(state.store.recipes)) {
@@ -808,7 +895,7 @@ function computeProfitRows() {
       const unitBuy = missing.length ? null : buyCost / out;
       const unitBest = rc.perUnit;
 
-      rows.push({ id, recipe: r, sell, sellWhere: bs ? bs.where : null, from,
+      rows.push({ id, recipe: r, sell, sellWhere: bs ? bs.where : null, from, rmt: bs ? rmtRisk(id, mk, bs.where, engine) : null,
         sPrice: sp, sNet, wPrice: wp, wNet, localExcluded, wManual: manualWorldPrice(id) != null, listings: bs?.where==='world' ? (mk?.worldListings ?? null) : listingsOf(id), net,
         unitBuy, missing, unitBest,
         profit: net != null && unitBuy != null ? net - unitBuy : null,
@@ -924,7 +1011,7 @@ function openProfitPanel() {
         const rk = `${r.id}:${r.recipe.id}`;
         const isOpen = profitState.open.has(rk);
         const tr = h('tr', { class: isOpen ? 'open' : '', onclick: () => { if (isOpen) profitState.open.delete(rk); else profitState.open.add(rk); const top = tableBox.scrollTop; draw(); tableBox.scrollTop = top; }, title: uiText("Malzemelerin nereden alınacağını göster") },
-          h('td', {}, h('div', { class: 'cell-item' }, iconEl(it, 'sm'), h('div', {}, h('div', { class: `grade-${it.grade}`, text: it.name }), h('div', { class: 'muted small', text: r.recipe.name || '' })))),
+          h('td', {}, h('div', { class: 'cell-item' }, iconEl(it, 'sm'), h('div', {}, h('div', { class: `grade-${it.grade}`, text: it.name }), h('div', { class: 'muted small', text: r.recipe.name || '' }), rmtChip(r.rmt)))),
           money(r.sPrice), r.localExcluded ? h('td', {class:'num muted', text:'—', title:uiText("World daha ucuz. Server ilanı satış hesabına alınmadı.")}) : money(r.sNet, r.sellWhere === 'server' ? 'best-sell' : 'muted'),
           h('td', { class: 'num', onclick: (e) => e.stopPropagation(), title: uiText("World Market fiyatını elle gir (boş bırak = sil)") }, worldInput(r)),
           money(r.wNet, r.sellWhere === 'world' ? 'best-sell' : 'muted'),
@@ -1041,7 +1128,7 @@ function craftSuggestions(limit, profits = computeProfitRows()) {
   const rows = profits.filter(r => allowedSuggestion(r.id)).map(r => {
     const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
     return { ...r, top: useBest ? r.profitBest : r.profit, topCost: useBest ? r.unitBest : r.unitBuy, viaBest: useBest };
-  }).filter(r => r.top != null && r.top > 0 && r.sell != null && !sellSpike(r));
+  }).filter(r => r.top != null && r.top > 0 && r.sell != null && !sellSpike(r) && !r.rmt);
   const byItem = new Map();
   for (const r of rows) if (!byItem.has(r.id) || byItem.get(r.id).top < r.top) byItem.set(r.id, r);
   return { top: [...byItem.values()].sort((a, b) => b.top - a.top).slice(0, limit), profitable: byItem.size };
@@ -1057,6 +1144,7 @@ function tradeSuggestions(limit) {
     const local = manualPrice(id) ?? m.price, world = manualWorldPrice(id) ?? m.worldPrice;
     if (local == null || world == null || (m.worldListings ?? 0) < 2) continue;
     if (manualWorldPrice(id) == null && isPriceSpike(world, m.worldMedian7d)) continue;
+    if (rmtRisk(id, m, 'world')) continue;
     const it = state.store.items[id] || state.catalog?.get(id) || { id, name: uiText("Ürün #") + id };
     if (it.tradable === false || !allowedSuggestion(id)) continue;
     const est = CostEngine.tradeEstimate(local, world, null, 1);
@@ -1194,6 +1282,7 @@ async function boot() {
   state.store = await window.api.getStore();
   state.servers = await window.api.listServers(state.store.settings.region).catch(() => []);
   state.categories = await window.api.listCategories().catch(() => []);
+  await loadMorphs();
   loadSavedPrices();
   renderAll();
   if (useQuest()) loadQuest().then(() => { if (state.store.settings.autoRefresh !== false) showSuggestionPopup(); });
@@ -1449,17 +1538,18 @@ async function openTrades(initialQuery=''){
     }
     const money=v=>v==null?'—':v.toLocaleString(uiText("tr-TR"),{maximumFractionDigits:1});
     const delta=v=>h('td',{class:v>0?'up':v<0?'down':'',text:(v>0?'+':'')+money(v)});
-    function quote(price,count,manual,time){
+    function quote(price,count,manual,time,rmt){
       return h('td',{title:!manual&&time?new Date(time).toLocaleString(uiText("tr-TR")):''},money(price),
-        h('small',{class:!manual&&count<=2?'thin':'',text:manual?uiText("Elle"):count==null?'':count+uiText(" ilan")}));
+        h('small',{class:!manual&&count<=2?'thin':'',text:manual?uiText("Elle"):count==null?'':count+uiText(" ilan")}),rmtChip(rmt));
     }
+    const engine=CostEngine.createEngine({ recipes: engineRecipes(), priceOf });
     function tradeRow(r){
       const tr=h('tr',{onclick:()=>showTradeHistory(r)},
         h('td',{},h('button',{class:'trade-item',title:uiText("Son 24 saat · Birim fiyat (Kina)")},
           r.it.image?iconEl(r.it,'sm'):null,h('span',{},r.it.name,h('small',{text:r.group})))),
-        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt),
+        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt,rmtRisk(r.id,r.market,'server',engine)),
         h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),
-        quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt));
+        quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt,rmtRisk(r.id,r.market,'world',engine)));
       const localCell=delta(r.localProfit);
       if(r.localExcluded)localCell.title=uiText("World daha ucuz olduğu için Local satış hesaba katılmadı.");
       tr.append(h('td',{},r.cost==null?'—':priceFloor(r.cost,r.world,'')),localCell,delta(r.profit),

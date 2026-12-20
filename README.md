@@ -51,3 +51,11 @@
 3. İlgili commit için GitHub'da örneğin `v0.9.9` etiketli taslak Release oluşturun. `Aion2CraftMarket-Setup-0.9.9-x64.exe` dosyasını adı değişmeden yükleyin. Sürümü kararlı ve en son sürüm olarak yayımlayın.
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
+
+## 0.10.0 · Morph ve olası RMT
+- **Morph önerisi:** Craft ağacındaki kartta ve detay panelinde ok kartı çıkar: "Doğrudan Targena al" ya da
+  "Fresh Targena al ve Morph yap". Adet başı fiyatlar karşılaştırılır (1 Fresh Targena → 3 Targena gibi), fiyat eksikse de kart görünür.
+  Morph yolları maliyet hesabına, "En ucuz yol"a ve Kâr Sıralaması'ndaki en ucuz üretim yoluna dahildir.
+  Yeni yollar `data/morph.json` dosyasına eklenir.
+- **Olası RMT uyarısı:** En fazla 2 ilanı olan ve beklenen fiyatın (7 günlük ortalama, diğer pazar, son 24 saat, üretim maliyeti)
+  en az 3 katına listelenen itemlerde "⚠ Olası RMT" işareti çıkar. Bu fiyatlar öneri popup'ına alınmaz.

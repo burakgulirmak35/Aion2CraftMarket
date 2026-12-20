@@ -1,7 +1,7 @@
 // Visual smoke test: fake data (NOT real game recipes), screenshot to /tmp/smoke.png
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'); const path = require('path');
-const dir = '/tmp/a2smoke'; fs.mkdirSync(dir, { recursive: true });
+const dir = require('path').join(require('os').tmpdir(),'a2smoke'); fs.mkdirSync(dir, { recursive: true });
 app.setPath('userData', dir);
 const I = (id, name, grade, category) => ({ id, name, grade, category, image: '', tradable: true });
 fs.writeFileSync(path.join(dir, 'aion2-data.json'), JSON.stringify({
@@ -21,7 +21,7 @@ app.on('browser-window-created', (_e, win) => {
     await new Promise(r => setTimeout(r, 800));
     const errs = await win.webContents.executeJavaScript(`document.querySelectorAll('.card').length + ' cards, ' + document.querySelectorAll('#edges path').length + ' svg paths'`);
     console.log('SMOKE', errs);
-    const img = await win.webContents.capturePage(); fs.writeFileSync('/tmp/smoke.png', img.toPNG());
+    const img = await win.webContents.capturePage(); fs.writeFileSync(require('path').join(require('os').tmpdir(),'smoke.png'), img.toPNG());
     app.quit();
   });
   win.webContents.on('console-message', (e) => console.log('RENDERER', e.level, e.message));

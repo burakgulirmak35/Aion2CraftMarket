@@ -1,0 +1,8 @@
+{
+  "note": "Substance Morph routes: inputQty of input gives outputQty of output. Add new routes here; the app uses them in costs, the profit ranking and the arrow card on the crafting tree.",
+  "routes": [
+    { "output": 610670042, "input": 610670046, "inputQty": 1, "outputQty": 3, "source": "Burak, in game: 1 Fresh Targena -> 3 Targena" },
+    { "output": 610670042, "input": 610610013, "inputQty": 1, "outputQty": 1, "level": 10, "bound": true },
+    { "output": 610670046, "input": 610610014, "inputQty": 1, "outputQty": 1, "level": 30, "bound": true }
+  ]
+}

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   onUpdate: callback => ipcRenderer.on('update:progress', (_, data) => callback(data)),
   questBakarma: () => ipcRenderer.invoke('quest:bakarma'),
   tradeCatalog: () => ipcRenderer.invoke('trade:catalog'),
+  morphRoutes: () => ipcRenderer.invoke('morph:routes'),
   getStore: () => ipcRenderer.invoke('store:get'),
   patchStore: (patch) => ipcRenderer.invoke('store:patch', patch),
   searchItems: (args) => ipcRenderer.invoke('items:search', args),
