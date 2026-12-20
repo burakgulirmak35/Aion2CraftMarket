@@ -582,6 +582,7 @@ function drawEdges() {
 
 // ---------- detail panel ----------
 function renderDetail() {
+  refreshGoal();
   const panel = $('#detail');
   const id = state.selectedId;
   if (!id) { panel.replaceChildren(); return; }

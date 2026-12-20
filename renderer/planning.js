@@ -596,6 +596,7 @@ function updateToolBadges() {
 }
 // Called by app.js after new prices are loaded.
 function onPricesLoaded() {
+  refreshGoal();
   historyCache.clear();
   updateToolBadges();
   checkPriceAlerts();
@@ -604,6 +605,7 @@ function onPricesLoaded() {
 // Extra detail-panel sections, called by renderDetail.
 function detailTools(id) {
   return [
+    goalRecipes(id).length ? goalButton('Craft hedefi yap', () => startGoal(String(id)), 'small') : null,
     historySection(id),
     batchSection(id),
     alertSection(id),

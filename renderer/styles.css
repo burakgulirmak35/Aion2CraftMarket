@@ -63,7 +63,7 @@ select:focus, input:focus { border-color: var(--accent); }
 .empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 40px; pointer-events: none; }
 .empty-state h2 { color: var(--text); margin: 6px 0; }
 .empty-state p { max-width: 460px; }
-.empty-icon { font-size: 44px; }
+.empty-avatar { border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); margin-bottom: 8px; opacity: 0.5; }
 
 .tree { position: relative; }
 .branch { display: flex; align-items: center; }
@@ -430,3 +430,40 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .welcome-card strong { font-size: 28px; }
 .welcome-card p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--text); }
 .welcome-btn { margin-top: 8px; font-size: 17px; padding: 10px 34px; border-radius: 10px; }
+
+#goalBtn { position:relative; isolation:isolate; flex:none; margin:9px 10px 0; padding:9px 12px; overflow:hidden;
+  display:flex; gap:12px; align-items:center; text-align:left; border:1px solid #947044; border-radius:9px; cursor:pointer;
+  background:radial-gradient(circle at 8% 50%,#61412688,transparent 31%),linear-gradient(110deg,#282536,#1b2337);
+  box-shadow:inset 0 0 14px #ffbd4210,0 0 9px #ffbd4210; }
+#goalBtn:hover { border-color:#ffd78d; box-shadow:0 0 12px #ffb73928; }
+#goalBtn::after { content:''; position:absolute; left:0; bottom:0; width:var(--progress); height:2px; background:#ffd68d; }
+#goalBtn::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(110deg,transparent 36%,#ffe0a228,transparent 64%); transform:translateX(-110%); }
+#goalBtn span { min-width:0; }
+#goalBtn strong,#goalBtn small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#goalBtn small { font-size:12px; color:#ffda91; font-variant-numeric:tabular-nums; }
+.goal-star { position:relative; color:#ffe5a3; text-shadow:0 0 10px #ffac29; font:24px/1 "Segoe UI Symbol"; }
+.goal-star::after { content:'✦'; position:absolute; font-size:10px; right:-5px; top:-3px; }
+@media (prefers-reduced-motion:no-preference) {
+  .goal-star::after { animation:goalTwinkle 2.6s ease-in-out infinite; }
+  #goalBtn::before { animation:goalShine 6s ease-in-out infinite; }
+  #goalBtn::after { transition:width .25s; }
+}
+@keyframes goalTwinkle { 50% { opacity:.35; transform:rotate(45deg) scale(.65); } }
+@keyframes goalShine { 27%,100% { transform:translateX(110%); } }
+.goal-picker .watch-option { content-visibility:auto; contain-intrinsic-size:auto 46px; }
+.modal:has(#goalBody) { width:min(650px,94vw); }
+.goal-row,.goal-total,.goal-counter { display:flex; align-items:center; gap:10px; }
+.goal-head > div:nth-child(2) { flex:1; min-width:0; }
+.goal-head select { max-width:100%; display:block; }
+#goalBody small { display:block; color:var(--muted); font-size:12px; }
+.goal-total { justify-content:space-between; margin:15px 0 6px; background:#242a3a; padding:12px; border-radius:8px; }
+.goal-total strong,.goal-warning { color:#ffda91; }
+.goal-total strong { font-size:18px; }
+.goal-grid { display:grid; grid-template-columns:1fr 126px 146px; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.goal-grid > :last-child { text-align:right; }
+.goal-counter { gap:2px; }
+.goal-counter input { width:64px; text-align:center; }
+.goal-counter button { background:#243551; border:0; border-radius:5px; width:29px; height:30px; font-size:17px; cursor:pointer; }
+.goal-counter button:hover { background:#365785; }
+.goal-counter button:disabled { opacity:.4; cursor:default; }
+.goal-ready { color:var(--good); }
