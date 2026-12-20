@@ -295,3 +295,23 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .suggest-popup .pop-main small{color:var(--muted);font-size:11px}
 .profit-search{min-width:200px}
 .trade-results td.range{color:var(--muted);font-size:12px}
+
+/* Author credit */
+:root { --credit: "Burak Gülırmak tarafından yapıldı"; }
+:root:lang(en) { --credit: "Made by Burak Gülırmak"; }
+:is(.sidebar, .detail, .empty-state, .suggest-popup, dialog)::after,
+.modal > h2::after {
+  content: var(--credit);
+  display: block;
+  padding-top: 8px;
+  color: #9db5d5;
+  font: 500 12px/1.5 "Segoe UI", sans-serif;
+  text-align: center;
+}
+.sidebar::after, .detail::after, .suggest-popup::after {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-bottom: 8px;
+}
+.sidebar::after { flex-shrink: 0; }
+.modal > h2::after { padding-top: 2px; text-align: left; }
