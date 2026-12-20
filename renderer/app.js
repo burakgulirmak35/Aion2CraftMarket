@@ -1432,7 +1432,7 @@ async function openTrades(initialQuery=''){
     if(keepPage!==true)page=0;
     const n=qty.valueAsNumber;
     if(!Number.isInteger(n)||n<1||n>99999){results.textContent=uiText("1 ile 99.999 arasında bir adet gir.");return;}
-    const query=search.value.toLowerCase().trim();
+    const query=search.value.trim().replace(/^(?:ürün|item|product)?\s*#\s*(?=\d+$)/iu, '').toLowerCase();
     const matching=rows.filter(r=>(category.value===uiText("Tümü")||category.value===r.group) &&
       (r.it.name.toLowerCase().includes(query)||r.id.includes(query)));
     const recalc=r=>Object.assign(r,CostEngine.tradeEstimate(r.local,r.world,null,n));
