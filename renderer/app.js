@@ -1417,7 +1417,8 @@ window.api.onUpdate(({ phase, version, percent }) => {
   $('#appUpdate progress').value = percent;
   if (!updateDialog.open) updateDialog.showModal();
 });
-boot();
+// Start after planning.js has registered the watchlist and price alerts.
+window.addEventListener("DOMContentLoaded", boot, { once: true });
 
 function openQuest(){
   const status=h('p'), list=h('tbody');

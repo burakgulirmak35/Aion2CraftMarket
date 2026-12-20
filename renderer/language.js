@@ -471,7 +471,9 @@ const englishLabels = {
   "🔔 Alarmlar": "🔔 Alerts",
   "Alım satımlarını kaydet, gün ve hafta bazında kârını gör": "Log your trades and see your profit per day and week",
   "📒 Kâr takibi": "📒 Profit log",
-  "Odyle · son 7 gün ve şu anki fiyat": "Odyle · last 7 days and current price"
+  "Takibe ürün ekle": "Add to watchlist",
+  "Takipten çıkar": "Remove from watchlist",
+  "Daha fazla göster": "Show more"
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';

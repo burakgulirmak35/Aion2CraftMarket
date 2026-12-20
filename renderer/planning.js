@@ -10,7 +10,7 @@ function snapshotPrice(id, market) {
   const v = market === 'world' ? m.worldPrice : m.price;
   return v > 0 ? v : null;
 }
-function marketName(id) { return item(id).name || state.catalog?.get(String(id))?.name || uiText("Ürün #") + id; }
+function marketName(id) { return state.store.items[String(id)]?.name || state.catalog?.get(String(id))?.name || uiText("Ürün #") + id; }
 
 // Search over the downloaded dictionary and the trade catalog, no network needed.
 function localItemPicker(onPick, placeholder = uiText("Ürün veya malzeme ara")) {
@@ -423,17 +423,88 @@ function openLedger(initialId) {
   draw();
 }
 
-// ---------- Odyle watch ----------
-const WATCH_ITEMS = ['610610013']; // Odyle
+// ---------- Market watch ----------
+const WATCH_KEY = 'marketWatch.items';
+function watchedItems() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(WATCH_KEY));
+    if (Array.isArray(ids)) return [...new Set(ids.filter(id => typeof id === 'string' && /^\d+$/.test(id)))];
+  } catch {}
+  return ['610610013']; // Odyle on first use only
+}
+function changeWatch(id, add) {
+  const ids = watchedItems();
+  if (ids.includes(id) === add) return;
+  localStorage.setItem(WATCH_KEY, JSON.stringify(add ? [...ids, id] : ids.filter(key => key !== id)));
+  if (!add) {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('watch:') && key.split(':')[2] === id) localStorage.removeItem(key);
+    }
+    for (const card of document.querySelectorAll('#toolPopup [data-key^="watch:"]')) {
+      if (card.dataset.key.split(':')[2] === id) card.remove();
+    }
+  }
+  renderWatchList();
+  if (add) {
+    $('#watchList').scrollLeft = $('#watchList').scrollWidth;
+    checkWatch([id]);
+  }
+}
+function renderWatchList() {
+  const list = $('#watchList');
+  list.replaceChildren(...watchedItems().map(id => {
+    const name = marketName(id);
+    const price = snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world');
+    const label = fill("{name} · son 7 gün", { name });
+    return h('div', { class: 'watch-chip', dataset: { id } },
+      h('button', { id: id === '610610013' ? 'watchBtn' : null, class: 'watch-price', title: label,
+        onclick: () => openWatch(id) }, h('span', { text: name }), price != null ? ' · ' + fmt(price) : ''),
+      h('button', { class: 'watch-remove', text: '×', title: uiText("Takipten çıkar"),
+        'aria-label': uiText("Takipten çıkar") + ' · ' + name, onclick: () => changeWatch(id, false) }));
+  }));
+}
+async function openWatchPicker() {
+  const search = h('input', { type: 'search', placeholder: uiText("Ürün adı veya ID ara") });
+  const results = h('div', { class: 'watch-options' });
+  const more = h('button', { class: 'btn', text: uiText("Daha fazla göster"), hidden: true });
+  modal(uiText("Takibe ürün ekle"), h('div', { class: 'watch-picker' }, search, results, more),
+    [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  const pool = new Map(await loadCatalog());
+  if (!results.isConnected) return;
+  const prices = savedMarket()?.prices || {};
+  for (const [id, it] of Object.entries(state.store.items)) pool.set(id, it);
+  for (const id of Object.keys(prices)) if (!pool.has(id)) pool.set(id, { name: marketName(id) });
+  const tracked = new Set(watchedItems());
+  const items = [...pool].filter(([id, it]) => /^\d+$/.test(id) && !tracked.has(id) && (prices[id] || it.tradable !== false))
+    .sort(([a], [b]) => Number(!!prices[b]) - Number(!!prices[a]) || marketName(a).localeCompare(marketName(b)));
+  let limit = 60;
+  function draw() {
+    const query = search.value.trim().toLowerCase().replace(/^(?:ürün|item|product)?\s*#\s*(?=\d+$)/, '');
+    const matches = items.filter(([id]) => id.includes(query) || marketName(id).toLowerCase().includes(query));
+    results.replaceChildren(...matches.slice(0, limit).map(([id, it]) =>
+      h('button', { class: 'watch-option', dataset: { id }, onclick: () => { changeWatch(id, true); closeModal(); } },
+        it.image ? iconEl(it, 'sm') : null, h('span', { text: marketName(id) }),
+        h('small', { text: '#' + id }), h('b', { text: fmt(snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world')) }))));
+    if (!matches.length) results.textContent = uiText("Sonuç yok.");
+    more.hidden = matches.length <= limit;
+  }
+  search.oninput = () => { limit = 60; results.scrollTop = 0; draw(); };
+  more.onclick = () => { limit += 60; draw(); };
+  draw();
+}
 const WATCH_SHARE = 0.1; // alert inside the cheapest 10% of the last 7 days
 async function watchStanding(id, market) {
   const points = await loadHistory(id, market === 'world', '7d');
   return Planner.priceStanding(snapshotPrice(id, market), points, WATCH_SHARE);
 }
-async function checkWatch() {
+async function checkWatch(ids = watchedItems()) {
+  const snapshot = savedMarket(), server = serverKey();
   if (!useQuest() || !savedMarket()) return;
-  for (const id of WATCH_ITEMS) for (const market of ['server', 'world']) {
+  for (const id of ids) for (const market of ['server', 'world']) {
+    if (serverKey() !== server || savedMarket()?.at !== snapshot.at) return;
+    if (!watchedItems().includes(id) || !snapshotPrice(id, market)) continue;
     const st = await watchStanding(id, market).catch(() => null);
+    if (serverKey() !== server || savedMarket()?.at !== snapshot.at || !watchedItems().includes(id)) continue;
     const key = `watch:${serverKey()}:${id}:${market}`;
     if (!st) continue;
     if (!st.cheap) { localStorage.removeItem(key); continue; }
@@ -445,9 +516,9 @@ async function checkWatch() {
     showToolPopup(key, title, body, () => openWatch(id));
     window.api.notify(title, body).catch(() => {});
   }
-  updateToolBadges();
 }
-async function openWatch(id = WATCH_ITEMS[0]) {
+async function openWatch(id = watchedItems()[0]) {
+  if (!id) return openWatchPicker();
   const body = h('div', { class: 'watch' }, h('div', { class: 'muted', text: uiText("Yükleniyor…") }));
   modal(fill("{name} · son 7 gün", { name: marketName(id) }), body, [
     h('button', { class: 'btn', text: uiText("Craft ağacını aç"), onclick: () => { closeModal(); openItem(id); } }),
@@ -483,18 +554,14 @@ function updateToolBadges() {
   const set = (sel, n) => { const b = $(sel); if (b) b.dataset.count = n ? String(n) : ''; };
   set('#shoppingBtn', shoppingState().targets.length);
   set('#alertsBtn', alertsList().filter(a => a.triggered).length);
-  const watch = $('#watchBtn');
-  if (watch) {
-    const id = WATCH_ITEMS[0], p = snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world');
-    watch.textContent = 'Odyle' + (p != null ? ' · ' + fmt(p) : '');
-  }
+  renderWatchList();
 }
 // Called by app.js after new prices are loaded.
 function onPricesLoaded() {
   historyCache.clear();
   updateToolBadges();
   checkPriceAlerts();
-  checkWatch();
+  loadCatalog().then(() => { renderWatchList(); checkWatch(); });
 }
 // Extra detail-panel sections, called by renderDetail.
 function detailTools(id) {
@@ -508,7 +575,7 @@ function detailTools(id) {
 $('#shoppingBtn').addEventListener('click', openShopping);
 $('#alertsBtn').addEventListener('click', openAlerts);
 $('#ledgerBtn').addEventListener('click', () => openLedger());
-$('#watchBtn').addEventListener('click', () => openWatch());
+$('#watchAdd').addEventListener('click', openWatchPicker);
 
 // ---------- welcome card at start ----------
 // The app stays locked until "Thank you!" is pressed (Burak's request).
