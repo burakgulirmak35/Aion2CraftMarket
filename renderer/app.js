@@ -1336,6 +1336,33 @@ function saleAdvice(r) {
     h('strong',{text:uiText("Öneri · ")+title}),h('div',{text:reason}));
 }
 
+function showTradeHistory(r) {
+  const dialog=h('dialog',{class:'trade-history','aria-labelledby':'history-title'});
+  const body=h('tbody',{'aria-live':'polite'});
+  dialog.append(
+    h('div',{class:'history-head'},r.it.image?iconEl(r.it,'sm'):null,
+      h('strong',{id:'history-title',text:r.it.name}),
+      h('button',{class:'btn',text:uiText("Kapat"),onclick:()=>dialog.close()})),
+    h('p',{text:uiText("Son 24 saat · Birim fiyat (Kina)")}),
+    h('table',{},h('thead',{},h('tr',{},['Pazar','En düşük','En yüksek'].map(label=>h('th',{text:uiText(label)})))),body),
+    h('p',{class:'muted',text:uiText("Questlog’da kaydedilen en ucuz ilanların fiyat aralığıdır. Gerçekleşen satışlar gösterilmez.")}));
+  dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
+  dialog.addEventListener('close',()=>dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  for (const market of ['Local','World']) {
+    const row=h('tr',{},h('th',{scope:'row',text:market}));
+    const message=text=>row.replaceChildren(row.firstChild,h('td',{colspan:2,class:'muted',text}));
+    body.append(row);
+    if(!useQuest()){message(uiText("Otomatik fiyatlar kapalı"));continue;}
+    message(uiText("Yükleniyor…"));
+    window.api.itemRange(r.id,market==='World').then(range=>{
+      if(!range){message(uiText("İlan verisi yok"));return;}
+      row.replaceChildren(row.firstChild,h('td',{text:fmt(range.low)}),h('td',{text:fmt(range.high)}));
+    }).catch(()=>message(uiText("Geçmiş alınamadı")));
+  }
+}
+
 async function openTrades(initialQuery=''){
   const server=state.servers.find(x=>String(x.serverId)===String(state.store.settings.serverId));
   const status=h('div',{class:'muted',text:uiText("Fiyatlar kontrol ediliyor…")});
@@ -1352,11 +1379,9 @@ async function openTrades(initialQuery=''){
   const pages=h('div',{class:'trade-pages'});
   let page=0;
   let rows=[],ready=false;
-  const purchaseKey='tradePaid:v1:'+serverKey()+':';
   modal(uiText("Al-Sat Fırsatları · ")+(server?.serverName||serverKey())+' → World',
     h('div',{class:'trades'},
       h('div',{class:'trade-tools'},search,category,sort,h('label',{},profitable,uiText(" Yalnızca kârlılar")),h('label',{},uiText("Adet "),qty),h('button',{class:'btn',text:uiText("Kapat"),onclick:closeModal})),
-      h('div',{class:'purchase-hint',text:uiText("Aldığım fiyat alanına adet başına ödediğin Kina tutarını yaz. Boş bırakırsan Local fiyatı kullanılır. Arama sonuçları ve fiyat girdiğin ürünler zararda da görünür.")}),
       status,results,pages,
       h('div',{class:'small muted',text:uiText("Minimum satış, alış maliyetini vergi sonrası aşan ilk tam Kina fiyatıdır. Local %10, World %20 kesilir. * Local alt sınırı World ilanından yüksek. Getiri ve toplam kâr World satışına göredir. World daha ucuzsa Local kârı gösterilmez. Tüm adetler aynı fiyattan alınıp satılırsa geçerlidir. İlan sayısı stok adedi değildir. Satış ve yeniden takas imkânını oyunda kontrol et.")})
     ),[]);
@@ -1379,12 +1404,9 @@ async function openTrades(initialQuery=''){
   for(const [id,it] of catalog){
     const market=snapshot?.prices?.[id];
     if(it.tradable===false && !market)continue;
-    const gear=!isTracked(it);
     const group=isMaterial(it)?uiText("Üretim Malzemeleri"):groups[it.cat1]||uiText("Diğer");
     const local=manualPrice(id)??market?.price,world=manualWorldPrice(id)??market?.worldPrice;
-    const stored=localStorage.getItem(purchaseKey+id);
-    const paid=stored!==null && Number.isSafeInteger(+stored) && +stored>=0 ? +stored : null;
-    rows.push({it,id,market,gear,group,local,world,paid});
+    rows.push({it,id,market,group,local,world});
   }
   const stamp=snapshot?uiText("Son indirme ")+new Date(snapshot.at).toLocaleString(uiText("tr-TR")):uiText("Elle girilen fiyatlar");
   ready=true;
@@ -1399,16 +1421,16 @@ async function openTrades(initialQuery=''){
     const query=search.value.toLowerCase().trim();
     const matching=rows.filter(r=>(category.value===uiText("Tümü")||category.value===r.group) &&
       (r.it.name.toLowerCase().includes(query)||r.id.includes(query)));
-    const recalc=r=>Object.assign(r,CostEngine.tradeEstimate(r.local,r.world,r.paid,n));
+    const recalc=r=>Object.assign(r,CostEngine.tradeEstimate(r.local,r.world,null,n));
     matching.forEach(recalc);
-    const visible=matching.filter(r=>!profitable.checked||r.profit>0||r.paid!=null||query)
+    const visible=matching.filter(r=>!profitable.checked||r.profit>0||query)
       .sort((a,b)=>(b[sort.value]??-Infinity)-(a[sort.value]??-Infinity));
     function counts(){
       status.textContent=warning+matching.filter(r=>r.profit>0).length+uiText(" fırsat · ")+matching.length+uiText(" ürün · ")+stamp;
     }
     counts();
     if(!visible.length){
-      results.textContent=matching.length?uiText("Bu grupta kârlı fırsat yok. Alış fiyatını girmek için ürünü ara veya “Yalnızca kârlılar” seçimini kaldır."):uiText("Ürün adıyla arayarak kendi alış fiyatını girebilirsin.");
+      results.textContent=matching.length?uiText("Bu grupta kârlı fırsat yok. Tüm ürünler için “Yalnızca kârlılar” seçimini kaldır."):uiText("Eşleşen ürün yok.");
       return;
     }
     const money=v=>v==null?'—':v.toLocaleString(uiText("tr-TR"),{maximumFractionDigits:1});
@@ -1418,51 +1440,18 @@ async function openTrades(initialQuery=''){
         h('small',{class:!manual&&count<=2?'thin':'',text:manual?uiText("Elle"):count==null?'':count+uiText(" ilan")}));
     }
     function tradeRow(r){
-      const input=h('input',{class:'paid',type:'text',inputmode:'numeric',autocomplete:'off',
-        placeholder:money(r.local),value:r.paid==null?'':String(r.paid),'aria-label':r.it.name+uiText(" birim alış fiyatı"),
-        title:uiText("Birim alış fiyatı · Otomatik fiyata dönmek için sil")});
-      const entry=h('td',{},input,h('small'));
-      const tr=h('tr',{},
-        h('td',{},h(r.gear?'div':'button',{class:'trade-item'+(r.gear?' gear':''),title:'ID '+r.id,onclick:r.gear?null:()=>{closeModal();openItem(r.id)}},
+      const tr=h('tr',{onclick:()=>showTradeHistory(r)},
+        h('td',{},h('button',{class:'trade-item',title:uiText("Son 24 saat · Birim fiyat (Kina)")},
           r.it.image?iconEl(r.it,'sm'):null,h('span',{},r.it.name,h('small',{text:r.group})))),
         quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt),
-        h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),entry,
+        h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),
         quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt));
-      function paint(invalid=false){
-        while(tr.cells.length>5)tr.deleteCell(-1);
-        input.classList.toggle('saved',r.paid!=null);
-        entry.lastChild.textContent=invalid?uiText("Geçersiz tutar"):r.paid!=null?uiText("Kaydedildi"):r.local!=null?uiText("Local fiyatı"):uiText("Fiyat gir");
-        if(invalid){
-          tr.append(h('td',{colspan:8,class:'down',text:uiText("Tam Kina tutarı gir. Örnek 10.000")}));
-          return;
-        }
-        const localCell=delta(r.localProfit);
-        if(r.localExcluded)localCell.title=uiText("World daha ucuz olduğu için Local satış hesaba katılmadı.");
-        tr.append(h('td',{},r.cost==null?'—':priceFloor(r.cost,r.world,'')),localCell,delta(r.profit),
-          h('td',{class:r.profit>0?'up':'',text:r.percent==null?'—':uiPercent(money(r.percent))}),
-          h('td',{text:money(r.totalCost)}),delta(r.totalProfit),
-          h('td',{text:r.tax==null?'—':'−'+money(r.tax)}),h('td',{text:money(r.net)}));
-      }
-      input.addEventListener('input',()=>{
-        const raw=input.value.trim();
-        const amount=raw===''?null:Number(raw.replaceAll(uiLanguage==='en'?',':'.',''));
-        const invalid=raw!==''&&(!(uiLanguage==='en'?/^(?:\d+|\d{1,3}(?:,\d{3})+)$/ : /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/).test(raw)||!Number.isSafeInteger(amount)||amount>999999999999);
-        input.setCustomValidity(invalid?uiText("Geçerli bir tam sayı gir."):'');
-        if(invalid){paint(true);return;}
-        try{
-          if(amount==null)localStorage.removeItem(purchaseKey+r.id);
-          else localStorage.setItem(purchaseKey+r.id,String(amount));
-        }catch{toast(uiText("Alış fiyatı kaydedilemedi."),true);input.value=r.paid??'';paint();return;}
-        r.paid=amount;
-        recalc(r);paint();counts();
-      });
-      input.addEventListener('blur',()=>{
-        input.setCustomValidity('');
-        input.value=r.paid==null?'':money(r.paid);
-        paint();
-      });
-      input.addEventListener('keydown',e=>{if(e.key==='Enter')input.blur()});
-      paint();
+      const localCell=delta(r.localProfit);
+      if(r.localExcluded)localCell.title=uiText("World daha ucuz olduğu için Local satış hesaba katılmadı.");
+      tr.append(h('td',{},r.cost==null?'—':priceFloor(r.cost,r.world,'')),localCell,delta(r.profit),
+        h('td',{class:r.profit>0?'up':'',text:r.percent==null?'—':uiPercent(money(r.percent))}),
+        h('td',{text:money(r.totalCost)}),delta(r.totalProfit),
+        h('td',{text:r.tax==null?'—':'−'+money(r.tax)}),h('td',{text:money(r.net)}));
       return tr;
     }
     const pageCount=Math.ceil(visible.length/100);
@@ -1472,7 +1461,7 @@ async function openTrades(initialQuery=''){
       h('span',{text:(page+1)+' / '+pageCount+' · '+visible.length+uiText(" sonuç")}),
       h('button',{class:'btn small',text:uiText("Sonraki ›"),disabled:page===pageCount-1,onclick:()=>{page++;draw(true)}}));
     results.scrollTop=0;
-    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Son 24 saat (Local)"),uiText("Aldığım fiyat"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
+    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Son 24 saat (Local)"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
     results.replaceChildren(h('table',{},
       h('thead',{},h('tr',{},headers.map(text=>h('th',{text})))),
       h('tbody',{},visible.slice(page*100,page*100+100).map(tradeRow))));

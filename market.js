@@ -100,4 +100,23 @@ async function fetchRanges(settings,getJson,ids) {
   if(chunks.length && failed===chunks.length) throw Error('Son 24 saat fiyatları alınamadı.');
   return {at:new Date().toISOString(),source:'Aion2.exchange',ranges};
 }
-module.exports = {fetchMarkets,fetchRanges};
+
+// Questlog hourly points contain [timestamp, low, high, average, listings]
+// for the cheapest listed unit, not completed transactions.
+async function fetchItemRange(itemId, serverId, getJson) {
+  if (![itemId, serverId].every(n => Number.isSafeInteger(n) && n > 0))
+    throw Error('Invalid item or server');
+  const input = JSON.stringify({itemId, serverId, market:'market', range:'24h'});
+  const data = (await getJson(base + 'getItemHistory?input=' + encodeURIComponent(input)))?.result?.data;
+  if (!Array.isArray(data?.points)) throw Error('Invalid price history');
+  let low = Infinity, high = 0;
+  for (const point of data.points) {
+    if (!Array.isArray(point)) continue;
+    const [, min, max] = point;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) continue;
+    low = Math.min(low, min);
+    high = Math.max(high, max);
+  }
+  return high ? {low, high} : null;
+}
+module.exports = {fetchMarkets,fetchRanges,fetchItemRange};

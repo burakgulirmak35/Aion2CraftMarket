@@ -247,17 +247,10 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .floor-pair{display:flex;gap:36px;padding:6px 0}
 .sug-card .floor{margin-top:8px}
 .sug-card .floor div{display:inline-block;margin-right:10px}
-.trade-results .trade-item.gear{cursor:default;color:var(--text)}
-.trade-item.gear:hover{text-decoration:none}
 .trade-results .down{color:var(--bad)}
 .trade-tools{flex-wrap:wrap}
 .trade-tools label{white-space:nowrap}
 .trade-results td:first-child{white-space:normal;text-align:left}
-.purchase-hint{color:#b7d8ff;font-size:12px;margin:8px 0}
-.trade-results .paid{width:110px;text-align:right;font-variant-numeric:tabular-nums}
-.trade-results .paid.saved{border-color:#538ed3;color:#b7d8ff}
-.trade-results .paid:invalid{border-color:var(--bad)}
-.trade-results .paid.saved+small{color:#8cc4ff}
 .trade-results td:first-child,.trade-results th:first-child{position:sticky;left:0;background:var(--panel)}
 .trade-results th:first-child{z-index:2;background:var(--panel2)}
 .trade-results th{z-index:1}
@@ -309,3 +302,14 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 }
 .sidebar::after { flex-shrink: 0; }
 .modal > h2::after { padding-top: 2px; text-align: left; }
+
+.trade-results tbody tr{cursor:pointer}
+.trade-history{width:min(440px,92vw);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 60px #0008}
+.trade-history::backdrop{background:#050912aa}
+.history-head{display:flex;align-items:center;gap:10px;font-size:15px}
+.history-head button{margin-left:auto;font-size:13px}
+.trade-history table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.trade-history td,.trade-history th{text-align:right;padding:10px;border-bottom:1px solid var(--line)}
+.trade-history th:first-child{text-align:left}
+.trade-history thead{background:var(--panel2);color:#bdcbe0}
+.trade-history p:last-child{margin-bottom:0;font-size:12px}

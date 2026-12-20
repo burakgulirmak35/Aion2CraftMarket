@@ -219,6 +219,12 @@ function registerIpc() {
     if (store.settings.priceSource !== 'questlog') throw Error('Otomatik fiyatlar kapalı');
     return refreshQuestMarkets(source==='exchange'?'exchange':'questlog');
   });
+  ipcMain.handle('price:itemRange', (event, itemId, world) => {
+    const {priceSource, region, serverId} = store.settings;
+    if (event.sender !== mainWin.webContents || priceSource !== 'questlog') throw Error('Market unavailable');
+    const marketId = world ? store.questPrices?.[region + '-' + serverId]?.worldId : serverId;
+    return require('./market').fetchItemRange(Number(itemId), Number(marketId), getJson);
+  });
   ipcMain.handle('price:ranges', () => {
     if (store.settings.priceSource !== 'questlog') throw Error('Otomatik fiyatlar kapalı');
     return refreshPriceRanges();
