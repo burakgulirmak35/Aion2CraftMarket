@@ -129,4 +129,31 @@ async function fetchItemHistory(itemId, serverId, range, getJson) {
   if (!Array.isArray(data?.points)) throw Error('Invalid price history');
   return data.points.filter(p => Array.isArray(p) && p.length >= 2).map(p => p.slice(0, 5).map(Number));
 }
-module.exports = {fetchMarkets,fetchRanges,fetchItemRange,fetchItemHistory};
+// Some listed items (new artworks, sealed wings) are missing from the official dictionary.
+// Questlog's item database has their name and icon.
+const QUESTLOG_DB='https://questlog.gg/aion-2/api/trpc/database.getItem?input=';
+const QUESTLOG_CDN='https://cdn.questlog.gg/aion-2';
+const QUESTLOG_LANGS=['en','de','fr','es','pt','ja','ko'];
+const SUBCATEGORY_NAMES={artwork:'Artwork',conversionresource:'Conversion Material'};
+function titleCase(s){s=String(s||'');return SUBCATEGORY_NAMES[s.toLowerCase()]||s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());}
+async function fetchItemNames(ids, locale, getJson) {
+  const lang=QUESTLOG_LANGS.includes(String(locale||'').slice(0,2))?String(locale).slice(0,2):'en';
+  const list=[...new Set(ids.map(String))].filter(id=>/^\d{1,12}$/.test(id));
+  const found={}; let next=0;
+  const worker=async()=>{
+    while(next<list.length){
+      const id=list[next++];
+      try{
+        const d=(await getJson(QUESTLOG_DB+encodeURIComponent(JSON.stringify({id,language:lang})),10000))?.result?.data;
+        if(!d||typeof d.name!=='string'||!d.name.trim())continue;
+        const icon=typeof d.icon==='string'&&/^\/assets\/[\w/.-]+$/.test(d.icon)?QUESTLOG_CDN+d.icon.replace(/\.[^/.]+$/,'')+'.webp':'';
+        found[id]={id:Number(id),name:d.name.trim().slice(0,200),image:icon,category:titleCase(d.subCategory||d.mainCategory),
+          cat1:{pantheon:'Usable_001',misc:'Misc_001'}[d.mainCategory],
+          tradable:d.exchangeType?d.exchangeType!=='none':undefined,nameSource:'questlog'};
+      }catch{}
+    }
+  };
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  return found;
+}
+module.exports = {fetchItemNames,fetchMarkets,fetchRanges,fetchItemRange,fetchItemHistory};

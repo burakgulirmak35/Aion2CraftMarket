@@ -304,6 +304,23 @@ ipcMain.handle('quest:bakarma', e=>{
   return questPending;
 });
 const pendingMarkets = new Map();
+// Listed items that neither the official dictionary nor the trade catalog knows get their name
+// and icon from Questlog. Each id is tried once a day.
+const nameTried = new Map();
+async function fillMissingNames(ids) {
+  let catalog; try { catalog = new Set(require('./data/trade-catalog.json').filter(i => i.name).map(i => String(i.id))); } catch { catalog = new Set(); }
+  const now = Date.now();
+  const missing = ids.map(String).filter(id => !store.items[id]?.name && !catalog.has(id) && !(nameTried.get(id) > now - 864e5));
+  if (!missing.length) return 0;
+  missing.forEach(id => nameTried.set(id, now));
+  const found = await require('./market').fetchItemNames(missing, store.settings.locale, getJson);
+  // No icon (e.g. "Artwork: Wrathful Draupnir"): borrow the icon of the base item ("Artwork: Draupnir").
+  const byName = new Map(Object.values(store.items).filter(i => i.name && /^https:/.test(i.image || '')).map(i => [i.name, i.image]));
+  for (const it of Object.values(found)) if (!it.image) it.image = byName.get(it.name.replace(/\b(Wrathful|Sealed) /, '')) || '';
+  for (const [id, it] of Object.entries(found)) store.items[id] = { ...(store.items[id] || {}), ...Object.fromEntries(Object.entries(it).filter(([, v]) => v !== undefined && v !== '')) };
+  if (Object.keys(found).length) saveStore();
+  return Object.keys(found).length;
+}
 async function refreshQuestMarkets(source) {
   const settings = {...store.settings};
   const key = settings.region + '-' + settings.serverId;
@@ -316,6 +333,8 @@ async function refreshQuestMarkets(source) {
     const task = require('./market').fetchMarkets(settings,getJson,source).then(snapshot => {
       store.questPrices = {...store.questPrices,[key]:snapshot};
       saveStore();
+      return fillMissingNames(Object.keys(snapshot.prices)).catch(e => console.warn('item names:', e.message)).then(() => snapshot);
+    }).then(snapshot => {
       return {ok:true, listed:Object.keys(snapshot.prices).length, at:snapshot.at};
     }).finally(()=>pendingMarkets.delete(key));
     task.source=source;
