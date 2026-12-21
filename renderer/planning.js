@@ -535,7 +535,7 @@ async function openWatchPicker() {
   if (!results.isConnected) return;
   const prices = savedMarket()?.prices || {};
   for (const [id, it] of Object.entries(state.store.items)) pool.set(id, it);
-  for (const id of Object.keys(prices)) if (!pool.has(id)) pool.set(id, { name: marketName(id) });
+  for (const id of Object.keys(prices)) if (!pool.has(id)) pool.set(id, { id, name: marketName(id) });
   const tracked = new Set(watchedItems());
   const items = [...pool].filter(([id, it]) => /^\d+$/.test(id) && !tracked.has(id) && (prices[id] || it.tradable !== false))
     .sort(([a], [b]) => Number(!!prices[b]) - Number(!!prices[a]) || marketName(a).localeCompare(marketName(b)));
@@ -545,7 +545,7 @@ async function openWatchPicker() {
     const matches = items.filter(([id]) => id.includes(query) || marketName(id).toLowerCase().includes(query));
     results.replaceChildren(...matches.slice(0, limit).map(([id, it]) =>
       h('button', { class: 'watch-option', dataset: { id }, onclick: () => { changeWatch(id, true); closeModal(); } },
-        it.image ? iconEl(it, 'sm') : null, h('span', { text: marketName(id) }),
+        iconEl(it, 'sm'), h('span', { text: marketName(id) }),
         h('small', { text: '#' + id }), h('b', { text: fmt(snapshotPrice(id, 'server') ?? snapshotPrice(id, 'world')) }))));
     if (!matches.length) results.textContent = uiText("Sonuç yok.");
     more.hidden = matches.length <= limit;

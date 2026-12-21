@@ -273,6 +273,7 @@ const englishLabels = {
   "Minimum satış, alış maliyetini vergi sonrası aşan ilk tam Kina fiyatıdır. Local %10, World %20 kesilir. * Local alt sınırı World ilanından yüksek. Getiri ve toplam kâr World satışına göredir. World daha ucuzsa Local kârı gösterilmez. Tüm adetler aynı fiyattan alınıp satılırsa geçerlidir. İlan sayısı stok adedi değildir. Satış ve yeniden takas imkânını oyunda kontrol et.": "The minimum selling price is the first whole Kina amount that yields a profit after fees. Local fees are 10% and World fees are 20%. * The Local minimum exceeds the World listing. Return and total profit assume a World sale. Local profit is hidden if World is cheaper. Totals assume the same prices for every unit. Listing counts do not indicate stock. Check resale eligibility and availability in game.",
   "Güncelleme başarısız. ": "Update failed. ",
   "Ürün #": "Item #",
+  "Geçici ikon (Expert)": "Temporary icon (Expert)",
   "Son indirme ": "Last updated ",
   "Elle girilen fiyatlar": "Manual prices",
   "1 ile 99.999 arasında bir adet gir.": "Enter a quantity from 1 to 99,999.",

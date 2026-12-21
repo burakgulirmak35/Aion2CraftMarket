@@ -69,7 +69,26 @@ function item(id) {
 }
 function iconEl(it, cls = '') {
   const img = h('img', { class: `icon ${cls} bgrade-${it.grade || 'none'}`, alt: '', draggable: 'false' });
-  if (it.image && /^https:\/\//.test(it.image)) img.src = it.image;
+  const primary = /^https:\/\//.test(it.image || '') ? it.image : '';
+  const fallback = /^\d{9}$/.test(it.id) ? 'https://aion2hub.com/api/icon/items/' + it.id : '';
+  // NC's dictionary uses the wrong filename case for Heroic Resilience.
+  // Carpentry Master has null.png. Use the same skill's Expert art until NC supplies Master.
+  const resources = 'https://assets.playnccdn.com/static-aion2-gamedata/resources/';
+  let source = primary;
+  if (String(it.id) === '531110012' && (!primary || primary === resources + 'icon_Divine_Power.png')) {
+    source = resources + 'Icon_Divine_Power.png';
+  }
+  if (String(it.id) === '533380004' && (!primary || primary.endsWith('/null.png'))) {
+    source = resources + 'Icon_Item_Craft_Elevate_Housing_lv3_01.png';
+    img.title = (it.name || 'Carpentry Upgrade: Master') + ' · ' + uiText('Geçici ikon (Expert)');
+  }
+  if (source && fallback && source !== fallback) {
+    img.addEventListener('error', () => { img.src = fallback; }, { once: true });
+  }
+  if (source || fallback) {
+    if (cls === 'sm') img.loading = 'lazy';
+    img.src = source || fallback;
+  }
   return img;
 }
 function serverKey() { const s = state.store.settings; return `${s.region}-${s.serverId}`; }
@@ -1292,7 +1311,7 @@ async function showSuggestionPopup(profits) {
   const trades = tradeSuggestions(POPUP_COUNT), crafts = craftSuggestions(POPUP_COUNT, profits).top;
   if (!trades.length && !crafts.length) { box.hidden = true; return; }
   const entry = (it, line, onclick) => h('button', { class: 'pop-item', onclick },
-    it.image ? iconEl(it, 'sm') : h('span', { class: 'icon sm' }),
+    iconEl(it, 'sm'),
     h('span', { class: 'pop-main' }, h('span', { class: `grade-${it.grade || ''}`, text: it.name }), h('small', { text: line })));
   const section = (title, list, empty) => h('div', { class: 'pop-section' }, h('h4', { text: title }),
     list.length ? list : h('div', { class: 'muted small', text: empty }));
@@ -1574,7 +1593,7 @@ function showTradeHistory(r) {
   const dialog=h('dialog',{class:'trade-history','aria-labelledby':'history-title'});
   const body=h('tbody',{'aria-live':'polite'});
   dialog.append(
-    h('div',{class:'history-head'},r.it.image?iconEl(r.it,'sm'):null,
+    h('div',{class:'history-head'},iconEl(r.it,'sm'),
       h('strong',{id:'history-title',text:r.it.name}),
       h('button',{class:'btn',text:uiText("Kapat"),onclick:()=>dialog.close()})),
     h('p',{text:uiText("Son 24 saat · Birim fiyat (Kina)")}),
@@ -1630,7 +1649,8 @@ async function openTrades(initialQuery=''){
   if(!results.isConnected)return;
   for(const it of Object.values(state.store.items)){
     const id=String(it.id);
-    catalog.set(id,{...catalog.get(id),...it,cat1:it.cat1||catalog.get(id)?.cat1});
+    const base = catalog.get(id);
+    catalog.set(id,{...base,...it,name:it.name||base?.name||uiText('Ürün #')+id,image:it.image||base?.image,cat1:it.cat1||base?.cat1});
   }
   for(const id of Object.keys(snapshot?.prices||{})){
     if(!catalog.has(id))catalog.set(id,{id,name:uiText("Ürün #")+id});
@@ -1677,7 +1697,7 @@ async function openTrades(initialQuery=''){
     function tradeRow(r){
       const tr=h('tr',{onclick:()=>showTradeHistory(r)},
         h('td',{},h('button',{class:'trade-item',title:uiText("Son 24 saat · Birim fiyat (Kina)")},
-          r.it.image?iconEl(r.it,'sm'):null,h('span',{},r.it.name,h('small',{text:r.group})))),
+          iconEl(r.it,'sm'),h('span',{},r.it.name,h('small',{text:r.group})))),
         quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt,rmtRisk(r.id,r.market,'server',engine)),
         h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),
         quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt,rmtRisk(r.id,r.market,'world',engine)));
