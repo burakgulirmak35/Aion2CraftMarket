@@ -649,10 +649,13 @@ function openOdyle() {
   const where = m => m === 'world' ? 'World' : 'Local';
   const money = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : '') + fmt(Math.round(v));
   const cls = v => v == null ? '' : v >= 0 ? 'pos' : 'neg';
-  const link = id => h('button', { class: 'recipeLink', text: marketName(id), onclick: () => { closeModal(); openItem(id); } });
+  const link = (id, route) => h('button', { class: 'recipeLink cell-item', onclick: () => { closeModal(); openItem(id); } },
+    iconEl(item(id), 'sm'),
+    h('span', {}, marketName(id), route && h('span', { class: 'muted small', style: 'display:block',
+      text: route.inputQty + ' → ' + route.outputQty + (route.level ? ' · ' + fill("Seviye {n}", { n: route.level }) : '') })));
   const sections = plan.map(tier => {
     const rows = tier.rows.map(r => h('tr', { class: r.bound ? 'bound' : '' },
-      h('td', {}, link(r.output), h('div', { class: 'muted small', text: r.route.inputQty + ' → ' + r.route.outputQty + (r.route.level ? ' · ' + fill("Seviye {n}", { n: r.route.level }) : '') })),
+      h('td', {}, link(r.output, r.route)),
       h('td', { class: 'num', text: money(r.cost) }),
       h('td', { class: 'num' }, money(r.value), r.valueMarket ? h('div', { class: 'muted small', text: where(r.valueMarket) }) : null),
       h('td', { class: 'num ' + cls(r.saving), text: money(r.saving, true) }),

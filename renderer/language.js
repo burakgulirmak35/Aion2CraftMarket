@@ -1,5 +1,6 @@
 'use strict';
 const englishLabels = {
+  "Birim fiyatlar (Kina) · Yeşil fiyat en yüksek net geliri verir. Sıralama vergi sonrasına göredir (Local %10, World %20).": "Unit prices (Kina) · Green marks the highest net income. Ranked after tax (Local 10%, World 20%).",
   "Craft hedefi": "Craft goal",
   "Takip etmek için ürün seç": "Select an item to track",
   "Craft hedefi seç": "Choose a craft goal",
