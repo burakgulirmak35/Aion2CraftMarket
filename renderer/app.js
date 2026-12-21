@@ -461,16 +461,25 @@ function sourceChips(id) {
 }
 
 let edges = [];
+// "best": only the cheapest way to get each item is drawn; "all": every method can be opened.
+state.treeMode = localStorage.getItem('treeMode') === 'best' ? 'best' : 'all';
+function setTreeMode(mode) {
+  state.treeMode = mode === 'best' ? 'best' : 'all';
+  localStorage.setItem('treeMode', state.treeMode);
+  for (const b of document.querySelectorAll('#pathBar button')) b.classList.toggle('active', b.dataset.mode === state.treeMode);
+  renderTree();
+}
 function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
   id = String(id);
   const it = item(id);
   const cost = engine.itemCost(id);
-  const recipes = treeRecipes(id);
+  const bestOnly = state.treeMode === 'best';
+  const recipes = bestOnly ? treeRecipes(id).filter(r => cost.via === 'craft' && r.id === cost.bestRecipeId) : treeRecipes(id);
   const pathKey = [...path, id].join('>');
   const cycle = path.includes(id);
   // Items that can be morphed open by themselves, so the morph arrows are visible right away.
   const morphable = state.morphs.has(id);
-  const expanded = isRoot || (morphable ? !state.collapsed.has(pathKey) : state.expanded.has(pathKey));
+  const expanded = isRoot || (bestOnly ? recipes.length > 0 : morphable ? !state.collapsed.has(pathKey) : state.expanded.has(pathKey));
   const card = h('div', {
     class: `card ${isRoot ? 'root' : ''} ${state.selectedId === id ? 'selected' : ''} bgrade-${it.grade || 'none'}`,
     onclick: (e) => { e.stopPropagation(); state.selectedId = id; renderTree(); renderDetail(); },
@@ -484,7 +493,7 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
     cycle ? h('div', { class: 'cycle-note', text: uiText("↻ Döngü: bu item zaten üst dalda var") }) : null
   );
   if (typeof starButton === 'function') card.append(starButton(id));
-  if (!isRoot && recipes.length && !cycle && depth < MAX_DEPTH) {
+  if (!isRoot && !bestOnly && recipes.length && !cycle && depth < MAX_DEPTH) {
     card.append(h('button', {
       class: 'expand-btn', title: expanded ? uiText("Kapat") : uiText("Yapım yöntemlerini göster"), text: expanded ? '−' : '+',
       onclick: (e) => {
@@ -505,7 +514,7 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
       kids.append(mBranch.el);
       edges.push({ from: card, to: mBranch.card, best, label: '' });
     }
-    if (isRoot) {
+    if (isRoot && !bestOnly) {
       const add = h('button', { class: 'add-method', text: uiText("+ Yöntem ekle"), onclick: (e) => { e.stopPropagation(); openMethodEditor(id); } });
       kids.append(h('div', { class: 'branch' }, add));
       edges.push({ from: card, to: add, dashed: true });
@@ -565,6 +574,7 @@ function renderTree() {
   const tree = $('#tree');
   const hasRoot = !!state.rootId;
   $('#emptyState').style.display = hasRoot ? 'none' : '';
+  $('#pathBar').hidden = !hasRoot;
   edges = [];
   tree.replaceChildren();
   if (!hasRoot) { $('#edges').replaceChildren(); return; }
@@ -871,6 +881,10 @@ function enableZoom() {
   $('#zoomOut').addEventListener('click', () => setTreeZoom(zoomLevel - 0.1));
   $('#zoomReset').addEventListener('click', () => setTreeZoom(1));
   $('#zoomFit').addEventListener('click', fitTreeZoom);
+  for (const b of document.querySelectorAll('#pathBar button')) {
+    b.classList.toggle('active', b.dataset.mode === state.treeMode);
+    b.addEventListener('click', () => setTreeMode(b.dataset.mode));
+  }
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey || e.target.closest('input,textarea,select')) return;
     if (e.key === '+' || e.key === '=') { e.preventDefault(); setTreeZoom(zoomLevel + 0.1); }

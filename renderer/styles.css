@@ -49,6 +49,11 @@ select:focus, input:focus { border-color: var(--accent); }
 .canvas-area { flex: 1; position: relative; display: flex; min-width: 0; }
 .canvas-wrap { flex: 1; position: relative; overflow: auto; background: radial-gradient(circle at 1px 1px, #1b2335 1px, transparent 0) 0 0/22px 22px; cursor: grab; }
 .canvas-wrap.dragging { cursor: grabbing; user-select: none; }
+.path-bar { position: absolute; left: 16px; top: 16px; display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; }
+.path-bar[hidden] { display: none; }
+.path-bar button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.path-bar button:hover { background: #1b2335; color: var(--text); }
+.path-bar button.active { background: var(--accent); color: #0b1220; }
 .zoom-bar { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; }
 .zoom-bar button { min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
 .zoom-bar button:hover { background: #1b2335; }

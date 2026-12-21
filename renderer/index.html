@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.12.2</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.12.3</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -75,6 +75,10 @@
         <div id="tree" class="tree"></div>
       </div>
     </main>
+    <div class="path-bar" id="pathBar" hidden>
+      <button data-mode="best" title="Ağaçta sadece en ucuz (en kârlı) yol görünür">En iyi yolu göster</button>
+      <button data-mode="all" title="Bütün yöntemler görünür, istediğini açabilirsin">Bütün yolu göster</button>
+    </div>
     <div class="zoom-bar" id="zoomBar">
       <button id="zoomOut" title="Uzaklaştır (Ctrl + tekerlek)">−</button>
       <button id="zoomReset" class="zoom-level" title="%100 boyuta dön (Ctrl+0)">100%</button>
