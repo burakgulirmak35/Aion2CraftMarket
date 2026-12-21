@@ -483,6 +483,7 @@ function itemBranch(id, path, depth, engine, isRoot, qtyLabel) {
     priceRows(id, cost),
     cycle ? h('div', { class: 'cycle-note', text: uiText("↻ Döngü: bu item zaten üst dalda var") }) : null
   );
+  if (typeof starButton === 'function') card.append(starButton(id));
   if (!isRoot && recipes.length && !cycle && depth < MAX_DEPTH) {
     card.append(h('button', {
       class: 'expand-btn', title: expanded ? uiText("Kapat") : uiText("Yapım yöntemlerini göster"), text: expanded ? '−' : '+',

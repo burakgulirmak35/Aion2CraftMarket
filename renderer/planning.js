@@ -450,7 +450,31 @@ function changeWatch(id, add) {
     checkWatch([id]);
   }
 }
+// Star on each crafting tree card: filled = in the watch bar.
+function syncStars() {
+  const ids = new Set(watchedItems());
+  for (const star of document.querySelectorAll('.star-btn')) {
+    const on = ids.has(star.dataset.id);
+    star.classList.toggle('on', on);
+    star.textContent = on ? '★' : '☆';
+    star.title = uiText(on ? "Takipten çıkar" : "Takibe al");
+    star.setAttribute('aria-pressed', String(on));
+  }
+}
+function starButton(id) {
+  id = String(id);
+  const star = h('button', { class: 'star-btn', dataset: { id },
+    onclick: (e) => { e.stopPropagation(); changeWatch(id, !watchedItems().includes(id)); },
+    ondblclick: (e) => e.stopPropagation() });
+  const on = watchedItems().includes(id);
+  star.classList.toggle('on', on);
+  star.textContent = on ? '★' : '☆';
+  star.title = uiText(on ? "Takipten çıkar" : "Takibe al");
+  star.setAttribute('aria-pressed', String(on));
+  return star;
+}
 function renderWatchList(addedId = null) {
+  syncStars();
   const list = $('#watchList');
   const ids = watchedItems();
   const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches;

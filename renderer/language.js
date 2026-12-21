@@ -487,6 +487,7 @@ const englishLabels = {
   "📒 Kâr takibi": "📒 Profit log",
   "Takibe ürün ekle": "Add to watchlist",
   "Takipten çıkar": "Remove from watchlist",
+  "Takibe al": "Add to watchlist",
   "Daha fazla göster": "Show more"
 };
 

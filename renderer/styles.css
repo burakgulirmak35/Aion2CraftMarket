@@ -459,3 +459,9 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .goal-counter button:hover { background:#365785; }
 .goal-counter button:disabled { opacity:.4; cursor:default; }
 .goal-ready { color:var(--good); }
+
+/* watch star on tree cards */
+.card .card-head { padding-right: 18px; }
+.star-btn { position: absolute; top: 5px; right: 6px; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 17px; line-height: 22px; cursor: pointer; z-index: 2; transition: color .12s, transform .12s; }
+.star-btn:hover { color: #f5c542; transform: scale(1.15); }
+.star-btn.on { color: #f5c542; }
