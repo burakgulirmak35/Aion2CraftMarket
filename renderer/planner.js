@@ -180,7 +180,37 @@
       threshold, samples: lows.length, rank: cheaper / lows.length, cheap: current <= threshold };
   }
 
-  const api = { TAX, priceStanding, trimOutliers, planShopping, depthEstimate, checkAlerts, alertPrice, entryValue, summarizeLedger, dayKey, weekStart, cleanHistory, cheapestHour };
+  // Odyle advice: for each Odyle tier, what its morphs make and what buying Odyle, morphing and
+  // selling would earn. prices(id) -> { server, world } listing prices (null when not listed).
+  function odylePlan(tiers, routes, prices) {
+    const best = (p) => {
+      const list = [['server', p && p.server], ['world', p && p.world]].filter(([, v]) => v > 0);
+      return list.length ? list.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
+    };
+    // bound results cannot be sold, so they are ranked by what they save over buying
+    const rank = r => (r.bound ? r.saving : r.profit) ?? -Infinity;
+    return tiers.map(id => {
+      const buy = best(prices(id));
+      const rows = routes.filter(r => String(r.input) === String(id)).map(r => {
+        const out = prices(r.output) || {};
+        const cost = buy ? buy[1] * r.inputQty : null;
+        const cheapest = best(out);
+        // where the made items bring the most after tax
+        const sales = [['server', out.server > 0 ? out.server * (1 - TAX.server) : null], ['world', out.world > 0 ? out.world * (1 - TAX.world) : null]]
+          .filter(([, v]) => v != null);
+        const sell = sales.length ? sales.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
+        const sellNet = sell ? sell[1] * r.outputQty : null;
+        return { route: r, output: String(r.output), cost,
+          value: cheapest ? cheapest[1] * r.outputQty : null, valueMarket: cheapest && cheapest[0],
+          saving: cheapest && cost != null ? cheapest[1] * r.outputQty - cost : null,
+          sellNet, sellMarket: sell && sell[0], profit: sellNet != null && cost != null ? sellNet - cost : null,
+          bound: !!r.bound };
+      }).sort((a, b) => rank(b) - rank(a));
+      return { id: String(id), buy: buy && { price: buy[1], market: buy[0] }, rows };
+    });
+  }
+
+  const api = { odylePlan, TAX, priceStanding, trimOutliers, planShopping, depthEstimate, checkAlerts, alertPrice, entryValue, summarizeLedger, dayKey, weekStart, cleanHistory, cheapestHour };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Planner = api;
 })(typeof window !== 'undefined' ? window : globalThis);

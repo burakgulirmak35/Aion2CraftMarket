@@ -85,3 +85,18 @@ const tr = P.trimOutliers(spiky);
 assert.strictEqual(tr.dropped.length, 2); assert.strictEqual(tr.kept.length, 30);
 assert.strictEqual(P.priceStanding(4010, spiky).low, 4000);
 console.log('outliers: all tests passed');
+
+// Odyle advice: buy on the cheaper market, value at the cheaper market, sell where it nets the most.
+{
+  const P = require('../renderer/planner.js');
+  const routes = [{ output: 2, input: 1, inputQty: 1, outputQty: 1, bound: true }, { output: 3, input: 1, inputQty: 1, outputQty: 2 }, { output: 4, input: 9, inputQty: 1, outputQty: 1 }];
+  const prices = { 1: { server: 4000, world: 3999 }, 2: { server: 5500, world: 6500 }, 3: { server: 1000, world: null } };
+  const [tier] = P.odylePlan(['1'], routes, id => prices[id] || {});
+  require('assert').deepStrictEqual(tier.buy, { price: 3999, market: 'world' });
+  require('assert').strictEqual(tier.rows.length, 2);
+  const [a, b] = tier.rows;
+  require('assert').strictEqual(a.output, '2'); require('assert').strictEqual(a.saving, 1501);
+  require('assert').strictEqual(a.sellMarket, 'world'); require('assert').strictEqual(Math.round(a.profit), 5200 - 3999); require('assert').strictEqual(a.bound, true);
+  require('assert').strictEqual(b.value, 2000); require('assert').strictEqual(Math.round(b.profit), 1800 - 3999);
+  console.log('odyle advice: ok');
+}

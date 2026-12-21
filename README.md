@@ -52,6 +52,10 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.12.2 · Odyle önerileri
+
+- Üstteki "💎 Odyle önerileri" düğmesi: Odyle, Fine, Pure ve Radiant Odyle sırayla, her birinin alış fiyatı, morph ile neler yapıldığı, malzemeyi almak yerine Odyle ile yapmanın kazancı ve satılsaydı kâr/zarar. Odyle ile yapılanlar bağlı olduğu için almaktan kazanca göre sıralanır.
+
 ## 0.12.1 · Bütün morph yolları
 
 - Morph yolları artık Questlog item veritabanından geliyor: 3 yerine 63 yol (Odyle ile kütük, maden, taş, bitki; Fine/Pure/Radiant malzemeden alt seviyeye). Yenilemek için: `node tools/build-morph.js`. Elle eklenen yollar (`source` alanı olanlar) korunur.

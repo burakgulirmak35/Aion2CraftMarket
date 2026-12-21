@@ -639,5 +639,38 @@ function detailTools(id) {
 $('#shoppingBtn').addEventListener('click', openShopping);
 $('#alertsBtn').addEventListener('click', openAlerts);
 $('#ledgerBtn').addEventListener('click', () => openLedger());
+$('#odyleBtn').addEventListener('click', () => openOdyle());
+
+// ---------- Odyle advice ----------
+const ODYLE_TIERS = ['610610013', '610610014', '610610015', '610610016'];
+function openOdyle() {
+  const routes = [...state.morphs.values()].flat();
+  const plan = Planner.odylePlan(ODYLE_TIERS, routes, id => ({ server: snapshotPrice(id, 'server'), world: snapshotPrice(id, 'world') }));
+  const where = m => m === 'world' ? 'World' : 'Local';
+  const money = (v, sign) => v == null ? '–' : (sign && v > 0 ? '+' : '') + fmt(Math.round(v));
+  const cls = v => v == null ? '' : v >= 0 ? 'pos' : 'neg';
+  const link = id => h('button', { class: 'recipeLink', text: marketName(id), onclick: () => { closeModal(); openItem(id); } });
+  const sections = plan.map(tier => {
+    const rows = tier.rows.map(r => h('tr', { class: r.bound ? 'bound' : '' },
+      h('td', {}, link(r.output), h('div', { class: 'muted small', text: r.route.inputQty + ' → ' + r.route.outputQty + (r.route.level ? ' · ' + fill("Seviye {n}", { n: r.route.level }) : '') })),
+      h('td', { class: 'num', text: money(r.cost) }),
+      h('td', { class: 'num' }, money(r.value), r.valueMarket ? h('div', { class: 'muted small', text: where(r.valueMarket) }) : null),
+      h('td', { class: 'num ' + cls(r.saving), text: money(r.saving, true) }),
+      h('td', { class: 'num' }, money(r.sellNet), r.sellMarket ? h('div', { class: 'muted small', text: where(r.sellMarket) }) : null),
+      h('td', { class: 'num ' + (r.bound ? 'muted' : cls(r.profit)) }, money(r.profit, true),
+        r.bound ? h('div', { class: 'small', text: uiText("bağlı, satılamaz") }) : null)));
+    return h('section', { class: 'odyle-tier' },
+      h('div', { class: 'odyle-head' },
+        h('h3', {}, link(tier.id)),
+        h('span', { class: 'odyle-buy', text: tier.buy ? fill("Alış {price} · {market}", { price: fmt(tier.buy.price), market: where(tier.buy.market) }) : uiText("Markette ilan yok") })),
+      rows.length ? h('table', { class: 'shop-table odyle-table' },
+        h('thead', {}, h('tr', {}, [uiText("Ne yapılır"), uiText("Odyle maliyeti"), uiText("Markette değeri"), uiText("Almaktan kâr"), uiText("Satış (vergi sonrası)"), uiText("Satarsan kâr/zarar")].map(t => h('th', { text: t })))),
+        h('tbody', {}, rows)) : h('p', { class: 'muted', text: uiText("Bu Odyle ile yapılan bir şey bilinmiyor.") }));
+  });
+  modal(uiText("Odyle önerileri"), h('div', { class: 'odyle-advice' },
+    h('p', { class: 'muted small', text: uiText("Her Odyle türü en ucuz markette alınır, morph ile malzemeye çevrilir. \"Almaktan kâr\": o malzemeyi marketten almak yerine Odyle ile yapınca ne kadar kazanırsın. \"Satarsan\": yapılanı en iyi markette satınca (Local %10, World %20 vergi) kâr/zarar. Odyle ile yapılanlar oyunda bağlı (bound) olduğu için satılamaz, sadece craftta kullanılır; satış sütunu bu yüzden sadece bilgi içindir.") }),
+    sections), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  $('#modalRoot .modal').classList.add('odyle-modal');
+}
 $('#watchAdd').addEventListener('click', openWatchPicker);
 

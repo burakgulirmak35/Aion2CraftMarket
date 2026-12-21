@@ -419,7 +419,7 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 @keyframes watchGlow {
   20% { border-color:#69f6bd; box-shadow:0 0 22px #32e6a739, inset 0 0 24px #32e6a714; }
 }
-.shop-table .recipeLink { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
+.odyle-head .recipeLink, .shop-table .recipeLink { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
 .shop-table .recipeLink:hover { text-decoration: underline; }
 .chart-tip .legend.local { color: #7aa7ff; } .chart-tip .legend.world { color: #e0a8ff; }
 
@@ -465,3 +465,14 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .star-btn { position: absolute; top: 5px; right: 6px; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 17px; line-height: 22px; cursor: pointer; z-index: 2; transition: color .12s, transform .12s; }
 .star-btn:hover { color: #f5c542; transform: scale(1.15); }
 .star-btn.on { color: #f5c542; }
+/* Odyle advice */
+.modal.odyle-modal { width: min(980px, 94vw); }
+.odyle-tier { margin-top: 14px; }
+.odyle-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.odyle-head h3 { margin: 0; font-size: 15px; }
+.odyle-buy { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.odyle-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odyle-table td.pos { color: #5ad48a; font-weight: 600; }
+.odyle-table td.neg { color: #ff887d; }
+.odyle-table .small, .odyle-advice .small { font-size: 11px; }
+.odyle-table .muted { color: var(--muted); }

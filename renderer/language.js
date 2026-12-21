@@ -488,6 +488,21 @@ const englishLabels = {
   "Takibe ürün ekle": "Add to watchlist",
   "Takipten çıkar": "Remove from watchlist",
   "Takibe al": "Add to watchlist",
+  "bağlı, satılamaz": "bound, can't be sold",
+  "Seviye {n}": "Level {n}",
+  "Alış {price} · {market}": "Buy {price} · {market}",
+  "Markette ilan yok": "No market listings",
+  "Ne yapılır": "Makes",
+  "Odyle maliyeti": "Odyle cost",
+  "Markette değeri": "Market value",
+  "Almaktan kâr": "Saved vs buying",
+  "Satış (vergi sonrası)": "Sale (after tax)",
+  "Satarsan kâr/zarar": "Profit/loss if sold",
+  "Bu Odyle ile yapılan bir şey bilinmiyor.": "Nothing known is made from this Odyle.",
+  "Odyle önerileri": "Odyle advice",
+  "💎 Odyle önerileri": "💎 Odyle advice",
+  "Odyle türleri, morph ile ne yapılır ve kâr/zarar": "Odyle types, what morph makes and profit/loss",
+  "Her Odyle türü en ucuz markette alınır, morph ile malzemeye çevrilir. \"Almaktan kâr\": o malzemeyi marketten almak yerine Odyle ile yapınca ne kadar kazanırsın. \"Satarsan\": yapılanı en iyi markette satınca (Local %10, World %20 vergi) kâr/zarar. Odyle ile yapılanlar oyunda bağlı (bound) olduğu için satılamaz, sadece craftta kullanılır; satış sütunu bu yüzden sadece bilgi içindir.": "Each Odyle type is bought on the cheapest market and morphed into a material. \"Saved vs buying\": how much you gain by making that material from Odyle instead of buying it. \"If sold\": profit/loss when selling it on the best market (Local 10%, World 20% tax). Items made from Odyle are bound in game and can't be sold, only used in crafting, so the sale columns are for information only.",
   "Daha fazla göster": "Show more"
 };
 
