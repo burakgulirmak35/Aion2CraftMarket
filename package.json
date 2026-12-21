@@ -1,7 +1,7 @@
 {
   "name": "aion2-craft-market",
   "productName": "Aion2 Craft Market",
-  "version": "0.12.6",
+  "version": "0.12.8",
   "description": "Aion 2 craft ağacı ve market fiyat takip uygulaması",
   "main": "main.js",
   "scripts": {

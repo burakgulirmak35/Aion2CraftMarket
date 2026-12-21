@@ -1001,6 +1001,42 @@ async function loadCatalog() {
 }
 
 function isGatherable(id) { return sourcesOf(id).some(x => x.type === 'gather'); }
+async function openGatheringPanel() {
+  const catalog = await loadCatalog();
+  const materials = new Map(Object.entries(state.store.items).filter(([id, it]) =>
+    it.grade === 'Common' && (it.category === 'Gathering Material' || isGatherable(id))));
+  // These two common herbs are missing from the bundled gathering sources.
+  for (const id of ['610670043', '610670044']) {
+    if (!materials.has(id) && catalog.has(id)) materials.set(id, catalog.get(id));
+  }
+
+  const box = h('div', { class: 'profit-table-wrap gathering' });
+  function priceCell(price, net, best) {
+    return h('td', { class: price == null ? 'num none' : net === best ? 'num pos' : 'num', text: fmt(price) });
+  }
+  function draw() {
+    const rows = Array.from(materials, ([id, it]) => {
+      const local = serverPrice(id), world = worldPrice(id);
+      // Compare each listed price independently, even when World undercuts Local.
+      const { sNet } = CostEngine.saleOptions(local, null);
+      const { wNet } = CostEngine.saleOptions(null, world);
+      return { it, local, world, sNet, wNet, best: Math.max(sNet ?? -1, wNet ?? -1) };
+    }).sort((a, b) => b.best - a.best || a.it.name.localeCompare(b.it.name));
+    box.replaceChildren(h('table', { class: 'profit' },
+      h('thead', {}, h('tr', {}, h('th', { text: uiText('Malzeme') }),
+        h('th', { text: 'Local (Kina)' }), h('th', { text: 'World (Kina)' }))),
+      h('tbody', {}, rows.map(({ it, local, world, sNet, wNet, best }, index) => h('tr', {},
+        h('td', {}, h('div', { class: 'cell-item' },
+          h('span', { class: 'muted', text: best < 0 ? '' : index + 1 }), iconEl(it, 'sm'), it.name)),
+        priceCell(local, sNet, best), priceCell(world, wNet, best))))));
+  }
+  box.addEventListener('pricesupdated', draw);
+  draw();
+  modal('Gathering', h('div', {},
+    h('div', { class: 'muted small', text: uiText('Birim fiyatlar (Kina) · Yeşil fiyat en yüksek net geliri verir. Sıralama vergi sonrasına göredir (Local %10, World %20).') }), box),
+    [h('button', { class: 'btn', text: uiText('Kapat'), onclick: closeModal })]);
+}
+
 function npcPrice(id) {
   const fees = recipesOf(id).filter(r => r.type === 'npc' && !(r.ingredients || []).length).map(r => Number(r.fee)).filter(n => n > 0);
   return fees.length ? Math.min(...fees) : null;
@@ -1442,6 +1478,7 @@ async function boot() {
   $('#fCraft').addEventListener('change', () => { renderCatTree(); refreshList(); });
   $('#fTrade').addEventListener('change', () => {renderCatTree();refreshList();});
   $('#settingsBtn').addEventListener('click', openSettings);
+  $('#gatheringBtn').addEventListener('click', openGatheringPanel);
   $('#profitBtn').addEventListener('click', openProfitPanel);
   $('#tradeBtn').addEventListener('click', openTrades);
   $('#suggestBtn').addEventListener('click', openSuggest);

@@ -148,6 +148,8 @@ table.profit th:first-child { text-align: left; }
 table.profit th.sortable { cursor: pointer; } table.profit th.on { color: var(--accent); }
 table.profit td { padding: 5px 9px; border-bottom: 1px solid #1f283b; }
 table.profit tr:hover td { background: #1a2234; cursor: pointer; }
+.gathering .cell-item span { width: 2ch; text-align: right; }
+.gathering table.profit tr:hover td { cursor: default; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.pos { color: var(--good); font-weight: 600; } td.neg { color: var(--bad); font-weight: 600; } td.none { color: var(--muted); }
 .cell-item { display: flex; align-items: center; gap: 8px; }
