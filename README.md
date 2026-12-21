@@ -52,6 +52,10 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.12.1 · Bütün morph yolları
+
+- Morph yolları artık Questlog item veritabanından geliyor: 3 yerine 63 yol (Odyle ile kütük, maden, taş, bitki; Fine/Pure/Radiant malzemeden alt seviyeye). Yenilemek için: `node tools/build-morph.js`. Elle eklenen yollar (`source` alanı olanlar) korunur.
+
 ## 0.11.6 · İsimsiz itemler
 
 - Resmi Aion 2 sözlüğünde olmayan ama markette satılan itemler (yeni Wrathful artwork'ler, Sealed kanatlar) artık "Ürün #..." yerine isim ve ikonla görünür. İsim ve ikon Questlog item veritabanından alınır; ikonu olmayan artwork'ler temel artwork'ün ikonunu kullanır.

@@ -1,8 +1,623 @@
 {
-  "note": "Substance Morph routes: inputQty of input gives outputQty of output. Add new routes here; the app uses them in costs, the profit ranking and the arrow card on the crafting tree.",
-  "routes": [
-    { "output": 610670042, "input": 610670046, "inputQty": 1, "outputQty": 3, "source": "Burak, in game: 1 Fresh Targena -> 3 Targena" },
-    { "output": 610670042, "input": 610610013, "inputQty": 1, "outputQty": 1, "level": 10, "bound": true },
-    { "output": 610670046, "input": 610610014, "inputQty": 1, "outputQty": 1, "level": 30, "bound": true }
-  ]
+ "note": "Substance Morph routes: inputQty of input gives outputQty of output. Add new routes here; the app uses them in costs, the profit ranking and the arrow card on the crafting tree.",
+ "generatedAt": "2026-12-21T00:23:41.185Z",
+ "source": "questlog.gg item database (conversions)",
+ "routes": [
+  {
+   "output": 610670042,
+   "input": 610670046,
+   "inputQty": 1,
+   "outputQty": 3,
+   "source": "Burak, in game: 1 Fresh Targena -> 3 Targena"
+  },
+  {
+   "output": 610620013,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "blacksmithing",
+   "bound": true,
+   "names": "Odyle → Orichalcum Ore"
+  },
+  {
+   "output": 610620013,
+   "input": 610620014,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "blacksmithing",
+   "names": "Fine Orichalcum Ore → Orichalcum Ore"
+  },
+  {
+   "output": 610620014,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "blacksmithing",
+   "bound": true,
+   "names": "Fine Odyle → Fine Orichalcum Ore"
+  },
+  {
+   "output": 610620014,
+   "input": 610620015,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "blacksmithing",
+   "names": "Pure Orichalcum Ore → Fine Orichalcum Ore"
+  },
+  {
+   "output": 610620015,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "blacksmithing",
+   "names": "Pure Odyle → Pure Orichalcum Ore",
+   "bound": true
+  },
+  {
+   "output": 610620015,
+   "input": 610620016,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "blacksmithing",
+   "names": "Radiant Orichalcum Ore → Pure Orichalcum Ore"
+  },
+  {
+   "output": 610620016,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "blacksmithing",
+   "names": "Radiant Odyle → Radiant Orichalcum Ore",
+   "bound": true
+  },
+  {
+   "output": 610650011,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Odyle → Yggdrasil Log"
+  },
+  {
+   "output": 610650011,
+   "input": 610650013,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "jewelcrafting",
+   "names": "Fine Yggdrasil Log → Yggdrasil Log"
+  },
+  {
+   "output": 610650012,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Odyle → Asvata Log"
+  },
+  {
+   "output": 610650012,
+   "input": 610650014,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "jewelcrafting",
+   "names": "Fine Asvata Log → Asvata Log"
+  },
+  {
+   "output": 610650013,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Fine Odyle → Fine Yggdrasil Log"
+  },
+  {
+   "output": 610650013,
+   "input": 610650015,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "jewelcrafting",
+   "names": "Pure Yggdrasil Log → Fine Yggdrasil Log"
+  },
+  {
+   "output": 610650014,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Fine Odyle → Fine Asvata Log"
+  },
+  {
+   "output": 610650014,
+   "input": 610650016,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "jewelcrafting",
+   "names": "Pure Asvata Log → Fine Asvata Log"
+  },
+  {
+   "output": 610650015,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Pure Odyle → Pure Yggdrasil Log",
+   "bound": true
+  },
+  {
+   "output": 610650015,
+   "input": 610650017,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Yggdrasil Log → Pure Yggdrasil Log"
+  },
+  {
+   "output": 610650016,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Pure Odyle → Pure Asvata Log",
+   "bound": true
+  },
+  {
+   "output": 610650016,
+   "input": 610650018,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Asvata Log → Pure Asvata Log"
+  },
+  {
+   "output": 610650017,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Odyle → Radiant Yggdrasil Log",
+   "bound": true
+  },
+  {
+   "output": 610650018,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Odyle → Radiant Asvata Log",
+   "bound": true
+  },
+  {
+   "output": 610660025,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Odyle → Sapphire Gemstone"
+  },
+  {
+   "output": 610660025,
+   "input": 610660028,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "jewelcrafting",
+   "names": "Fine Sapphire Gemstone → Sapphire Gemstone"
+  },
+  {
+   "output": 610660026,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Odyle → Diamond Gemstone"
+  },
+  {
+   "output": 610660026,
+   "input": 610660029,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "jewelcrafting",
+   "names": "Fine Diamond Gemstone → Diamond Gemstone"
+  },
+  {
+   "output": 610660027,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Odyle → Ruby Gemstone"
+  },
+  {
+   "output": 610660027,
+   "input": 610660030,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "jewelcrafting",
+   "names": "Fine Ruby Gemstone → Ruby Gemstone"
+  },
+  {
+   "output": 610660028,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Fine Odyle → Fine Sapphire Gemstone"
+  },
+  {
+   "output": 610660028,
+   "input": 610660031,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "jewelcrafting",
+   "names": "Pure Sapphire Gemstone → Fine Sapphire Gemstone"
+  },
+  {
+   "output": 610660029,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Fine Odyle → Fine Diamond Gemstone"
+  },
+  {
+   "output": 610660029,
+   "input": 610660032,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "jewelcrafting",
+   "names": "Pure Diamond Gemstone → Fine Diamond Gemstone"
+  },
+  {
+   "output": 610660030,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "bound": true,
+   "names": "Fine Odyle → Fine Ruby Gemstone"
+  },
+  {
+   "output": 610660030,
+   "input": 610660033,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 20,
+   "profession": "jewelcrafting",
+   "names": "Pure Ruby Gemstone → Fine Ruby Gemstone"
+  },
+  {
+   "output": 610660031,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Pure Odyle → Pure Sapphire Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610660031,
+   "input": 610660034,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Sapphire Gemstone → Pure Sapphire Gemstone"
+  },
+  {
+   "output": 610660032,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Pure Odyle → Pure Diamond Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610660032,
+   "input": 610660035,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Diamond Gemstone → Pure Diamond Gemstone"
+  },
+  {
+   "output": 610660033,
+   "input": 610610015,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Pure Odyle → Pure Ruby Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610660033,
+   "input": 610660036,
+   "inputQty": 1,
+   "outputQty": 3,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Ruby Gemstone → Pure Ruby Gemstone"
+  },
+  {
+   "output": 610660034,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Odyle → Radiant Sapphire Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610660035,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Odyle → Radiant Diamond Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610660036,
+   "input": 610610016,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "jewelcrafting",
+   "names": "Radiant Odyle → Radiant Ruby Gemstone",
+   "bound": true
+  },
+  {
+   "output": 610670041,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Aria"
+  },
+  {
+   "output": 610670041,
+   "input": 610670045,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "alchemy",
+   "names": "Fresh Aria → Aria"
+  },
+  {
+   "output": 610670042,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Targena"
+  },
+  {
+   "output": 610670043,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 1,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Azpha"
+  },
+  {
+   "output": 610670043,
+   "input": 610670047,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "alchemy",
+   "names": "Fresh Azpha → Azpha"
+  },
+  {
+   "output": 610670044,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Calendula"
+  },
+  {
+   "output": 610670044,
+   "input": 610670048,
+   "inputQty": 1,
+   "outputQty": 2,
+   "level": 10,
+   "profession": "alchemy",
+   "names": "Fresh Calendula → Calendula"
+  },
+  {
+   "output": 610670045,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Fine Odyle → Fresh Aria"
+  },
+  {
+   "output": 610670046,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Fine Odyle → Fresh Targena"
+  },
+  {
+   "output": 610670047,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Fine Odyle → Fresh Azpha"
+  },
+  {
+   "output": 610670048,
+   "input": 610610014,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 30,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Fine Odyle → Fresh Calendula"
+  },
+  {
+   "output": 610680043,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Coriolus"
+  },
+  {
+   "output": 610680044,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Kukuru"
+  },
+  {
+   "output": 610680045,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Mela"
+  },
+  {
+   "output": 610680047,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 20,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Inina"
+  },
+  {
+   "output": 610680048,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 20,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Cypri"
+  },
+  {
+   "output": 610680049,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Morfa"
+  },
+  {
+   "output": 610680050,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Ohkra"
+  },
+  {
+   "output": 610680051,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 10,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Raydam"
+  },
+  {
+   "output": 610680053,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 20,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Conide"
+  },
+  {
+   "output": 610680054,
+   "input": 610610013,
+   "inputQty": 1,
+   "outputQty": 1,
+   "level": 20,
+   "profession": "alchemy",
+   "bound": true,
+   "names": "Odyle → Pujery"
+  }
+ ]
 }
