@@ -646,8 +646,125 @@ function detailTools(id) {
     h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn small', text: uiText("Kâr takibine kaydet"), onclick: () => openLedger(id) }))
   ].flat(Infinity).filter(Boolean);
 }
-$('#ledgerBtn').addEventListener('click', () => openLedger());
+$('#mustBuyBtn').addEventListener('click', () => openMustBuy());
 $('#odyleBtn').addEventListener('click', () => openOdyle());
+
+// ---------- cheapest way to obtain an item ----------
+// Buy it directly or buy something it can be morphed from, also through several morphs in a row
+// (e.g. Fresh Targena -> Targena). Every market of the first item is a separate method.
+const ACQ_MAX_MORPHS = 3;
+function acquisitionMethods(target) {
+  const chains = [];
+  const walk = (id, steps, seen) => {
+    chains.push({ base: id, steps });
+    if (steps.length >= ACQ_MAX_MORPHS) return;
+    for (const r of state.morphs.get(id) || []) {
+      if (seen.has(r.input)) continue;
+      walk(r.input, [r, ...steps], new Set([...seen, r.input]));
+    }
+  };
+  walk(String(target), [], new Set([String(target)]));
+  const methods = [];
+  for (const chain of chains) {
+    // how many of the first item one target item needs
+    const perTarget = chain.steps.reduce((q, r) => q * r.inputQty / r.outputQty, 1);
+    const markets = [['server', serverPrice(chain.base)], ['world', worldPrice(chain.base)], ['npc', npcPrice(chain.base)]].filter(([, p]) => p > 0);
+    const bound = chain.steps.some(r => r.bound);
+    if (!markets.length) methods.push({ ...chain, perTarget, market: null, price: null, unit: null, bound });
+    for (const [market, price] of markets) methods.push({ ...chain, perTarget, market, price, unit: price * perTarget, bound });
+  }
+  return methods.sort((a, b) => (a.unit ?? Infinity) - (b.unit ?? Infinity) || a.steps.length - b.steps.length);
+}
+async function openAcquisition(id, back) {
+  await loadCatalog().catch(() => null);
+  const methods = acquisitionMethods(id);
+  const cheapest = methods.find(m => m.unit != null)?.unit;
+  const place = m => ({ server: 'Local', world: 'World', npc: 'NPC' })[m] || '';
+  const nameEl = itemId => h('span', { class: 'acq-item' }, iconEl(item(itemId), 'sm'), h('span', { text: marketName(itemId) }));
+  const cards = methods.map((m, i) => {
+    const steps = [h('div', { class: 'acq-step' },
+      h('span', { class: 'acq-verb', text: uiText("Al") }), nameEl(m.base),
+      h('span', { class: 'muted', text: m.market ? place(m.market) + ' · ' + fill("adet {price}", { price: fmt(m.price) }) : uiText("Markette ilan yok") }))];
+    for (const r of m.steps) steps.push(h('div', { class: 'acq-step' },
+      h('span', { class: 'acq-verb', text: 'Morph' }),
+      h('span', { text: `${r.inputQty} ${marketName(r.input)} → ${r.outputQty} ` }), nameEl(r.output),
+      h('span', { class: 'muted', text: [r.level ? fill("Seviye {n}", { n: r.level }) : '', r.bound ? uiText("bağlı (bound)") : ''].filter(Boolean).join(' · ') })));
+    const extra = m.unit != null && cheapest != null && m.unit - cheapest >= 0.5 ? m.unit - cheapest : 0;
+    return h('section', { class: 'acq-method' + (i === 0 && m.unit != null ? ' best' : '') + (m.unit == null ? ' missing' : '') },
+      h('header', {},
+        h('span', { class: 'acq-rank', text: '#' + (i + 1) }),
+        h('strong', { text: m.steps.length ? fill("{name} al ve Morph yap", { name: marketName(m.base) }) : fill("Doğrudan {name} al", { name: marketName(id) }) }),
+        h('span', { class: 'acq-price' }, m.unit == null ? uiText("fiyat yok") : fill("adet {price}", { price: fmt(m.unit) }),
+          extra ? h('small', { text: ' +' + fmt(extra) }) : null)),
+      steps,
+      m.steps.length && m.unit != null ? h('div', { class: 'muted small', text: fill("1 {target} için {qty} {base} gerekir", {
+        target: marketName(id), base: marketName(m.base), qty: +m.perTarget.toFixed(3) }) }) : null,
+      m.bound ? h('div', { class: 'small acq-bound', text: uiText("Morph bağlı (bound) item verir. Satılamaz, sadece craftta kullanılır.") }) : null);
+  });
+  modal(fill("{name} · En ucuz elde etme yolu", { name: marketName(id) }), h('div', { class: 'acq-list' },
+    h('p', { class: 'muted small', text: uiText("Yöntemler adet başı maliyete göre en ucuzdan en pahalıya sıralı. Morph oranları data/morph.json dosyasından gelir.") }),
+    cards.length ? cards : h('p', { class: 'muted', text: uiText("Bu item için yöntem bulunamadı.") })),
+    [back ? h('button', { class: 'btn', text: uiText("← Geri"), onclick: () => back() }) : null, h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+}
+
+// ---------- MustBuy ----------
+// Every item with a 7 day median (the weekly price), on the market where it is cheapest compared to its weekly price.
+// A star marks items at least 10% below their weekly price.
+const MUST_BUY_RATIO = 0.9;
+function mustBuyRows() {
+  const rows = [];
+  for (const [id, m] of Object.entries(savedMarket()?.prices || {})) {
+    const options = [];
+    if (m.price > 0 && m.median7d > 0) options.push({ market: 'server', price: m.price, weekly: m.median7d, listings: m.listings });
+    if (m.worldPrice > 0 && m.worldMedian7d > 0) options.push({ market: 'world', price: m.worldPrice, weekly: m.worldMedian7d, listings: m.worldListings });
+    if (!options.length) continue;
+    const best = options.reduce((a, b) => b.price / b.weekly < a.price / a.weekly ? b : a);
+    rows.push({ id, ...best, ratio: best.price / best.weekly });
+  }
+  return rows.sort((a, b) => a.ratio - b.ratio || a.price - b.price);
+}
+async function openMustBuy() {
+  const status = h('p', { class: 'muted small', text: uiText("Hesaplanıyor…") });
+  const search = h('input', { type: 'search', placeholder: uiText("Item ara") });
+  const starOnly = h('input', { type: 'checkbox' });
+  const tbody = h('tbody');
+  const table = h('table', { class: 'shop-table must-buy-table' },
+    h('thead', {}, h('tr', {}, ['', uiText("Item"), uiText("Pazar"), uiText("Şu anki fiyat"), uiText("Haftalık fiyat"), uiText("Fark")].map(t => h('th', { text: t })))), tbody);
+  modal('⭐ MustBuy', h('div', { class: 'must-buy' },
+    h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") }))),
+    status, h('div', { class: 'must-buy-wrap' }, table)), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  $('#modalRoot .modal').classList.add('wide');
+  try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
+  catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
+  if (!tbody.isConnected) return;
+  const all = mustBuyRows();
+  let limit = 200;
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const found = all.filter(r => (!starOnly.checked || r.ratio <= MUST_BUY_RATIO) && (!q || marketName(r.id).toLowerCase().includes(q)));
+    const stars = all.filter(r => r.ratio <= MUST_BUY_RATIO).length;
+    const saved = savedMarket();
+    status.textContent = fill("{count} item · {stars} tanesi haftalık fiyatının %10 veya daha fazla altında · fiyatlar {time}", {
+      count: all.length.toLocaleString(uiText("tr-TR")), stars: stars.toLocaleString(uiText("tr-TR")),
+      time: saved ? new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : '–' });
+    const rows = found.slice(0, limit).map(r => {
+      const diff = (r.ratio - 1) * 100;
+      return h('tr', { class: r.ratio <= MUST_BUY_RATIO ? 'starred' : '' },
+        h('td', { class: 'must-star', text: r.ratio <= MUST_BUY_RATIO ? '★' : '' }),
+        h('td', {}, h('button', { class: 'recipeLink cell-item', onclick: () => { closeModal(); openItem(r.id); } }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
+        h('td', { text: r.market === 'world' ? 'World' : 'Local' }),
+        h('td', { class: 'num', text: fmt(r.price) }),
+        h('td', { class: 'num', text: fmt(r.weekly) }),
+        h('td', { class: 'num ' + (diff < 0 ? 'pos' : diff > 0 ? 'neg' : ''), text: (diff > 0 ? '+' : '') + uiPercent(diff.toFixed(0)) }));
+    });
+    if (!rows.length) rows.push(h('tr', {}, h('td', { colspan: 6, class: 'muted', text: all.length ? uiText("Eşleşen ürün yok.") : uiText("Haftalık fiyatı olan item yok. Önce Refresh'e bas.") })));
+    if (found.length > limit) rows.push(h('tr', {}, h('td', { colspan: 6 }, h('button', { class: 'btn small', text: fill("+{n} item daha göster", { n: found.length - limit }), onclick: () => { limit += 300; draw(); } }))));
+    tbody.replaceChildren(...rows);
+  };
+  search.addEventListener('input', () => { limit = 200; draw(); });
+  starOnly.addEventListener('change', () => { limit = 200; draw(); });
+  draw();
+}
 
 // ---------- Odyle advice ----------
 const ODYLE_TIERS = ['610610013', '610610014', '610610015', '610610016'];

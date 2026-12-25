@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.12.9</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.13.0</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -21,17 +21,15 @@
         <select id="serverSelect"></select>
       </label>
       <button id="priceSourceBadge" class="btn" title="Malzeme fiyatlarını aç"></button>
-      <button id="refreshPricesBtn" class="btn source" title="Local ve World fiyatlarını Questlog’dan al">⟳ Questlog’dan al</button>
-      <button id="exchangeBtn" class="btn source" title="Local fiyatlarını Aion2.exchange’den, World fiyatlarını Questlog’dan al">⟳ Aion2.exchange’den al</button>
-      <button id="gameBtn" class="btn source" title="Önizleme · Oyundan veri okunmaz">Anlık açık olan oyundan çek</button>
+      <button id="refreshPricesBtn" class="btn source" title="Local ve World fiyatlarını Questlog’dan al">⟳ Refresh</button>
     </div>
     <div class="topbar-group reports">
       <button id="tradeBtn" class="btn trade-btn">Al-Sat Fırsatları</button>
       <button id="gatheringBtn" class="btn">Gathering</button>
       <button id="suggestBtn" class="btn suggest" title="En kârlı 50 ürünü göster">★ Öner bana</button>
+      <button id="mustBuyBtn" class="btn must-buy" title="Bütün itemler haftalık fiyatına göre en uygundan en pahalıya">⭐ MustBuy</button>
       <button id="questBtn" class="btn" title="Bakarma · İlk 50 tarifi çevrimiçi ara">Çevrimiçi ara</button><button id="profitBtn" class="btn primary" title="Son fiyatlarla kâra göre sıralanmış ürünleri göster">Kâr Sıralaması</button>
       <button id="odyleBtn" class="btn" title="Odyle türleri, morph ile ne yapılır ve kâr/zarar">💎 Odyle önerileri</button>
-      <button id="ledgerBtn" class="btn" title="Alım satımlarını kaydet, gün ve hafta bazında kârını gör">📒 Kâr takibi</button>
       <div class="watch-bar">
         <button class="btn" id="watchShow" aria-haspopup="true" aria-expanded="false" aria-controls="watchPanel"></button>
         <button class="btn" id="watchAdd" aria-label="Takibe ürün ekle" title="Takibe ürün ekle">+</button>
@@ -96,8 +94,7 @@
     <aside class="detail" id="detail"></aside>
   </div>
 
-  <dialog id="gameLoading" aria-label="Yükleniyor"><span class="spinner"></span>Yükleniyor…</dialog>
-  <aside id="suggestPopup" class="suggest-popup" role="status" aria-live="polite" hidden></aside>
+  <aside id="suggestPopup" class="suggest-popups" role="status" aria-live="polite" hidden></aside>
   <dialog id="appUpdate" aria-labelledby="updateTitle" aria-describedby="updateDetail">
     <img src="burak-avatar.jpg" width="48" height="48" alt="@burakgulirmak35">
     <div aria-live="polite">

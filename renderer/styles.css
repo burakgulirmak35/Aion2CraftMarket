@@ -282,8 +282,10 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
   #serverSelect{max-width:108px}
 }
 
-/* Suggestion popup: 2 trades + 2 crafts after each automatic refresh */
-.suggest-popup{position:fixed;right:18px;bottom:18px;z-index:60;width:360px;background:var(--panel);border:1px solid #3d5a8f;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:12px 14px}
+/* Suggestion popups: 5 trades and 5 crafts side by side after each automatic refresh */
+.suggest-popups{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:flex-end;gap:12px}
+.suggest-popups[hidden]{display:none}
+.suggest-popup{width:360px;background:var(--panel);border:1px solid #3d5a8f;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:12px 14px}
 .suggest-popup[hidden]{display:none}
 .suggest-popup header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .suggest-popup h4{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -490,3 +492,35 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .odyle-table td.neg { color: #ff887d; }
 .odyle-table .small, .odyle-advice .small { font-size: 11px; }
 .odyle-table .muted { color: var(--muted); }
+
+/* Categories open a popup; the sidebar list is only shown on the search tab */
+.sidebar.cats-only .grow-section { display: none; }
+.sidebar.cats-only .cat-tree { max-height: none; flex: 1; border-bottom: 0; }
+.category-popup { display: flex; flex-direction: column; gap: 8px; min-width: 420px; }
+.category-popup .category-list { max-height: 60vh; padding: 0; }
+
+/* MustBuy */
+.btn.must-buy { color: #ffd76a; border-color: #8a7130; font-weight: 600; }
+.must-buy > .row { gap: 12px; }
+.must-buy > .row input[type=search] { flex: 1; }
+.must-buy-wrap { max-height: 62vh; overflow-y: auto; }
+.must-buy-table .must-star { color: #ffd76a; width: 20px; text-align: center; font-size: 15px; }
+.must-buy-table tr.starred td { background: rgba(255, 215, 106, .06); }
+
+/* Cheapest way to obtain an item (Gathering popup) */
+.gathering tr.clickable { cursor: pointer; }
+.gathering tr.clickable:hover td { background: var(--panel2); }
+.acq-list { display: flex; flex-direction: column; gap: 10px; min-width: 520px; max-height: 66vh; overflow-y: auto; padding-right: 4px; }
+.acq-method { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel2); display: flex; flex-direction: column; gap: 6px; }
+.acq-method.best { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+.acq-method.missing { opacity: .55; }
+.acq-method header { display: flex; align-items: center; gap: 10px; }
+.acq-method header strong { flex: 1; }
+.acq-rank { color: var(--muted); font-variant-numeric: tabular-nums; }
+.acq-price { font-weight: 700; font-variant-numeric: tabular-nums; }
+.acq-method.best .acq-price { color: var(--good); }
+.acq-price small { color: var(--bad); font-weight: 600; margin-left: 4px; }
+.acq-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.acq-verb { min-width: 46px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.acq-item { display: inline-flex; align-items: center; gap: 6px; }
+.acq-bound { color: var(--warn); }

@@ -37,6 +37,8 @@ app.on('browser-window-created', (_, win) => {
           $('#searchInput').value = '';
           setTab('craft');
           [...document.querySelectorAll('.cat .grow')].find(el => el.textContent === groupLabels()['${group}']).click();
+          const popup = !!document.querySelector('#modalRoot .category-popup') && document.querySelector('#modalRoot .modal h2').textContent.startsWith(groupLabels()['${group}']);
+          closeModal();
           const name = item('${id}').name;
           $('#searchInput').value = name;
           doSearch();
@@ -44,12 +46,12 @@ app.on('browser-window-created', (_, win) => {
           const box = $('#canvasWrap').getBoundingClientRect(), root = $('#tree .root').getBoundingClientRect();
           const names = [...document.querySelectorAll('#tree .card-name')].map(el => el.textContent);
           const ingredients = recipesOf('${id}')[0].ingredients;
-          return [state.group, state.rootId, root.top >= box.top && root.bottom <= box.bottom,
+          return [popup, state.rootId, root.top >= box.top && root.bottom <= box.bottom,
             ingredients.every(g => names.includes(item(g.itemId).name)), priceOf('${id}'),
             !!$('#tree .method'), $('#tree .root .card-prices').textContent];
         })()`);
         console.log(group, count, result[6]);
-        assert.deepEqual(result.slice(0,6), [group,id,true,true,12345,true]);
+        assert.deepEqual(result.slice(0,6), [true,id,true,true,12345,true]);
         assert.ok(await js("$('#tree .method').classList.contains('best')"));
         assert.match(result[6].replace(/\D/g,''), /23456/);
       }
