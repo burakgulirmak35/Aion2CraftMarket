@@ -50,6 +50,7 @@ function refreshGoal() {
   tile.title = uiText('Craft hedefi') + (plan ? ' · ' + marketName(g.id) : '');
   tile.querySelector('strong').textContent = plan ? marketName(g.id) : uiText('Craft hedefi');
   tile.querySelector('small').textContent = plan ? uiText('Gereken') + ' · ' + goalMoney(plan) : uiText('Takip etmek için ürün seç');
+  tile.classList.toggle('empty', !plan);
   tile.style.setProperty('--progress', plan ? (100 * plan.ready / plan.rows.length) + '%' : '0%');
   const body = $('#goalBody');
   if (body && plan) drawGoal(body, g, plan);

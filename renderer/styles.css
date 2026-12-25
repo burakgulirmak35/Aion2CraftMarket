@@ -540,3 +540,32 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .acq-verb { min-width: 46px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
 .acq-item { display: inline-flex; align-items: center; gap: 6px; }
 .acq-bound { color: var(--warn); }
+
+/* The left panel is replaced by the GearCraft and ItemCraft buttons; it stays in the page for the code that fills it. */
+.layout > .sidebar { display: none; }
+.btn.craft-btn { font-weight: 700; color: #9fd0ff; border-color: #3d5a8f; }
+.btn.craft-btn.gear { color: #ffb38a; border-color: #8a5a3d; }
+.topbar #goalBtn.empty { display: none; }
+.topbar-group.reports { gap: 4px; }
+.topbar-group.reports > .btn { padding-left: 10px; padding-right: 10px; }
+.topbar #goalBtn { margin: 0; padding: 2px 10px; height: 34px; gap: 8px; max-width: 200px; }
+.topbar #goalBtn .goal-star { font-size: 16px; }
+.topbar #goalBtn strong { font-size: 12px; line-height: 1.2; }
+.topbar #goalBtn small { font-size: 11px; line-height: 1.2; }
+.craft-picker { display: flex; flex-direction: column; gap: 10px; }
+.craft-picker > input[type=search] { font-size: 14px; padding: 8px 10px; }
+.craft-picker-body { max-height: 64vh; overflow-y: auto; padding: 2px; }
+.craft-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.craft-cat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); cursor: pointer; }
+.craft-cat:hover { border-color: var(--accent); }
+.craft-cat .icon.lg { width: 52px; height: 52px; }
+.craft-cat-name { font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
+.craft-cat small { color: var(--muted); font-size: 11px; }
+.craft-list-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.craft-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
+.craft-pick { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-align: left; cursor: pointer; }
+.craft-pick:hover { border-color: var(--accent); }
+.craft-pick-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.craft-pick-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.craft-pick-main small { color: var(--muted); font-size: 11px; }
+.craft-pick-price { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
