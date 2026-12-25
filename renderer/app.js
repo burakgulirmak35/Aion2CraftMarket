@@ -392,9 +392,27 @@ async function loadMorphs() {
 }
 function morphInputIds() { return new Set([...state.morphs.values()].flat().map(r => r.input)); }
 // Store recipes plus morph routes, for the cost engine only (morphs are not editable recipes).
+// Equipment crafts can fail and lose every material. The setting is the success rate in percent;
+// the default (20%) means 4 failures and success on the 5th try, so one item costs 5 attempts.
+const GEAR_SUCCESS_DEFAULT = 20;
+function gearSuccessRate() {
+  const v = Number(state.store.settings.gearCraftSuccess);
+  return v > 0 && v <= 100 ? v : GEAR_SUCCESS_DEFAULT;
+}
+function gearAttempts() { return 100 / gearSuccessRate(); }
+function withAttempts(recipes) {
+  const k = gearAttempts();
+  if (k === 1) return recipes;
+  const all = {};
+  for (const [id, list] of Object.entries(recipes)) {
+    const gear = /^\d{9}$/.test(id) && equipmentGroup(item(id));
+    all[id] = gear ? list.map(r => r.type === 'craft' ? { ...r, attempts: k } : r) : list;
+  }
+  return all;
+}
 function engineRecipes() {
-  if (!state.morphs.size) return state.store.recipes;
-  const all = { ...state.store.recipes };
+  if (!state.morphs.size) return withAttempts(state.store.recipes);
+  const all = withAttempts(state.store.recipes);
   for (const [id, routes] of state.morphs) {
     all[id] = [...(all[id] || []), ...routes.map(r => ({ id: 'morph:' + r.input, type: 'convert', name: 'Substance Morph', morph: true,
       outputQty: r.outputQty, bound: !!r.bound, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
@@ -483,6 +501,9 @@ function priceRows(id, cost) {
   if (cheapest && cheapest !== 'gather') rows.push(h('span', { class: 'k', text: uiText("En ucuz") }), h('span', { class: 'v good', text: `${WHERE_TR[cheapest]} · ${fmt(buyPrice(id))}` }));
   if (cost && cost.craft != null) {
     rows.push(h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: `v ${cost.via === 'craft' ? 'good' : ''}`, text: fmt(cost.craft) }));
+    const tries = cost.recipes[cost.bestRecipeId]?.attempts;
+    if (tries > 1) rows.push(h('span', { class: 'k fail-note', text: fill("%{rate} başarı ile", { rate: +gearSuccessRate().toFixed(1) }) }),
+      h('span', { class: 'v fail-note', title: uiText("Craft yanarsa bütün malzemeler gider. Ayarlardan başarı oranını değiştirebilirsin."), text: fill("{n} deneme · 1 deneme {one}", { n: +tries.toFixed(2), one: fmt(cost.recipes[cost.bestRecipeId].oneTry) }) }));
   }
   if (cost && cost.best != null && treeRecipes(id).length) {
     rows.push(h('span', { class: 'k', text: uiText("En ucuz yol") }), h('span', { class: 'v good', text: cost.via === 'buy' ? uiText("Satın al") : isMorphRecipe(cost.bestRecipeId) ? 'Morph' : uiText("Üret") }));
@@ -705,6 +726,8 @@ function renderDetail() {
       useQuest() && mk?.worldAt ? [h('span',{class:'k',text:'World · '+mk.worldListings+uiText(" ilan")}),h('span',{class:'v small',text:new Date(mk.worldAt).toLocaleString(uiText("tr-TR"))})] : null,
       bestSell(id) ? [h('span', { class: 'k', text: uiText("En iyi satış yeri") }), h('span', { class: 'v good', text: `${WHERE_TR[bestSell(id).where]} · net ${fmt(bestSell(id).net)}` })] : null,
       h('span', { class: 'k', text: uiText("Üretim maliyeti") }), h('span', { class: 'v', text: fmt(cost.craft) }),
+      cost.recipes[cost.bestRecipeId]?.attempts > 1 ? [h('span', { class: 'k fail-note', text: uiText("Yanma dahil") }),
+        h('span', { class: 'v fail-note', text: fill("%{rate} başarı · {n} deneme · 1 deneme {one}", { rate: +gearSuccessRate().toFixed(1), n: +cost.recipes[cost.bestRecipeId].attempts.toFixed(2), one: fmt(cost.recipes[cost.bestRecipeId].oneTry) }) })] : null,
       h('span', { class: 'k', text: uiText("Hesapta kullanılan") }), h('span', { class: 'v good', text: cost.best == null ? '—' : `${fmt(cost.best)} (${cost.via === 'buy' ? uiText("satın al") : isMorphRecipe(cost.bestRecipeId) ? 'Morph' : uiText("üret")})` })
     ),
     ['server', 'world'].map(where => { const r = rmtRisk(id, mk, where, engine); return r ? h('div', { class: 'rmt-note', text: '⚠ ' + (where === 'world' ? 'World · ' : 'Local · ') + rmtTitle(r) }) : null; }),
@@ -850,18 +873,22 @@ function openSettings() {
 
   const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
   const auto = h('input', { type: 'checkbox' }); auto.checked = s.autoRefresh !== false;
+  const gearRate = h('input', { type: 'number', min: '1', max: '100', step: '1', value: gearSuccessRate() });
   modal(uiText("Ayarlar"), h('div', {},
     h('label', { class: 'field' }, h('span', { text: uiText("Arayüz dili") }), language),
     h('label', { class: 'field' }, h('span', { text: uiText("Item dili (resmi Aion 2 sözlüğü)") }), loc),
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat kaynağı") }), src),
 
     h('label', { class: 'field' }, h('span', { text: uiText("Fiyat önbelleği (dakika)") }), cache),
+    h('label', { class: 'field' }, h('span', { text: uiText("Ekipman craft başarı oranı (%)") }), gearRate),
+    h('div', { class: 'small muted', text: uiText("Silah, zırh, guard ve aksesuar craftları yanabilir, yanınca bütün malzemeler gider. %20 = 4 kez yanar, 5. denemede tutar: maliyet 5 denemenin toplamı olur. Malzeme ve tüketim craftlarında yanma hesaplanmaz.") }),
     h('label', { class: 'row' }, auto, h('span', { text: uiText("Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster") })),
     h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
       h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(recipeBrowserGroup).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>recipeBrowserGroup(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
     h('div', { class: 'small muted', text: uiText("Local ve World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
-    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked } });
+    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked,
+      gearCraftSuccess: Math.min(100, Math.max(1, Number(gearRate.value) || GEAR_SUCCESS_DEFAULT)) } });
     setLanguage(language.value);
     scheduleAutoRefresh();
 

@@ -41,7 +41,10 @@
         parts.push({ itemId: String(ing.itemId), qty, unit: c.best, sum: c.best * qty });
       }
       const out = Math.max(1, Number(r.outputQty) || 1);
-      return { total: missing.length ? null : total, perUnit: missing.length ? null : total / out, partial: total, missing, parts };
+      // attempts: expected tries per success (equipment crafts can fail and lose every material)
+      const k = Math.max(1, Number(r.attempts) || 1);
+      return { total: missing.length ? null : total * k, perUnit: missing.length ? null : total * k / out, partial: total * k, missing, parts,
+        attempts: k, oneTry: missing.length ? null : total / out };
     }
 
     return { itemCost, recipeCost, reset: () => memo.clear() };
