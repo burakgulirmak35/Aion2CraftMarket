@@ -10,7 +10,7 @@ const data = Buffer.from('fixture');
 const asset = {
   name, state: 'uploaded', size: data.length,
   digest: 'sha256:' + createHash('sha256').update(data).digest('hex'),
-  browser_download_url: 'https://github.com/burakgulirmak35/Aion2CraftMarket-Releases/releases/download/v0.10.0/' + name
+  browser_download_url: 'https://github.com/burakgulirmak35/Aion2CraftMarket/releases/download/v0.10.0/' + name
 };
 const release = { tag_name: 'v0.10.0', assets: [asset] };
 

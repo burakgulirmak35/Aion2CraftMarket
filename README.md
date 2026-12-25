@@ -52,6 +52,10 @@
 
 Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
 
+## 0.13.1 · Tek public repo
+
+- Kod reposu public. Kurulum dosyaları ve otomatik güncelleme artık doğrudan **burakgulirmak35/Aion2CraftMarket** release'lerinden gelir. 0.13.1 eski Releases reposuna da konur ki eski kurulumlar yeni adrese geçsin.
+
 ## 0.12.2 · Odyle önerileri
 
 - Üstteki "💎 Odyle önerileri" düğmesi: Odyle, Fine, Pure ve Radiant Odyle sırayla, her birinin alış fiyatı, morph ile neler yapıldığı, malzemeyi almak yerine Odyle ile yapmanın kazancı ve satılsaydı kâr/zarar. Odyle ile yapılanlar bağlı olduğu için almaktan kazanca göre sıralanır.
@@ -66,7 +70,7 @@ Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama ge�
 
 ## 0.11.2 · Güncellemeler ayrı repodan
 
-- Kaynak kod private. Kurulum dosyaları ve otomatik güncelleme public **burakgulirmak35/Aion2CraftMarket-Releases** reposundan gelir. 0.11.1 ve öncesi bu sürümü kendisi bulamaz, 0.11.2 bir kez elle kurulmalı.
+- (0.13.1 ile değişti) Kurulum dosyaları ayrı Aion2CraftMarket-Releases reposundaydı.
 
 ## 0.11.1 · Karşılama kartı
 
