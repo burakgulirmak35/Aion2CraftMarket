@@ -778,7 +778,7 @@ async function openMustBuy() {
       const diff = (r.ratio - 1) * 100;
       return h('tr', { class: r.ratio <= MUST_BUY_RATIO ? 'starred' : '' },
         h('td', { class: 'must-star', text: r.ratio <= MUST_BUY_RATIO ? '★' : '' }),
-        h('td', {}, h('button', { class: 'recipeLink cell-item', onclick: () => { closeModal(); openItem(r.id); } }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
+        h('td', {}, h('button', { class: 'recipeLink cell-item', title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id: r.id, it: item(r.id) }) }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
         h('td', { text: r.market === 'world' ? 'World' : 'Local' }),
         h('td', { class: 'num', text: fmt(r.price) }),
         h('td', { class: 'num', text: fmt(r.weekly) }),

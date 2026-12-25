@@ -533,6 +533,7 @@ const englishLabels = {
   "Yöntemler adet başı maliyete göre en ucuzdan en pahalıya sıralı. Morph oranları data/morph.json dosyasından gelir.": "Methods are sorted by cost per unit, cheapest first. Morph ratios come from data/morph.json.",
   "Bu item için yöntem bulunamadı.": "No method found for this item.",
   "← Geri": "← Back",
+  "Son 1 haftalık grafiği göster": "Show the last week's chart",
   "World sat ~": "Sell World ~",
   "World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).": "No World listing right now. Price is the median of the cheapest listings over the last 7 days ({hours} hours).",
   "Main Stats ekranındaki her statın ne verdiği": "What each stat on the Main Stats screen gives",

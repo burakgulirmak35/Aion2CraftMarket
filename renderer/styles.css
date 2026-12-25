@@ -519,6 +519,8 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .must-buy-wrap { max-height: 62vh; overflow-y: auto; }
 .must-buy-table .must-star { color: #ffd76a; width: 20px; text-align: center; font-size: 15px; }
 .must-buy-table tr.starred td { background: rgba(255, 215, 106, .06); }
+/* prices centred under their headers */
+.must-buy-table th:nth-child(n+3), .must-buy-table td:nth-child(n+3) { text-align: center; }
 
 /* Cheapest way to obtain an item (Gathering popup) */
 .gathering tr.clickable { cursor: pointer; }
