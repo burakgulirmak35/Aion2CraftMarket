@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   priceRanges: () => ipcRenderer.invoke('price:ranges'),
   priceHistory: (id, world, range) => ipcRenderer.invoke('price:history', id, world, range),
   notify: (title, body) => ipcRenderer.invoke('notify:show', title, body),
+  setOverlay: (on, data) => ipcRenderer.invoke('overlay:set', on, data),
 
   exportData: () => ipcRenderer.invoke('data:export'),
   importData: () => ipcRenderer.invoke('data:import'),

@@ -532,7 +532,22 @@ const englishLabels = {
   "{name} · En ucuz elde etme yolu": "{name} · Cheapest way to get it",
   "Yöntemler adet başı maliyete göre en ucuzdan en pahalıya sıralı. Morph oranları data/morph.json dosyasından gelir.": "Methods are sorted by cost per unit, cheapest first. Morph ratios come from data/morph.json.",
   "Bu item için yöntem bulunamadı.": "No method found for this item.",
-  "← Geri": "← Back"
+  "← Geri": "← Back",
+  "World sat ~": "Sell World ~",
+  "World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).": "No World listing right now. Price is the median of the cheapest listings over the last 7 days ({hours} hours).",
+  "Main Stats ekranındaki her statın ne verdiği": "What each stat on the Main Stats screen gives",
+  "📊 Statlar": "📊 Stats",
+  "Main Stats · ne verir?": "Main Stats · what they give",
+  "Ana statlar (ortadaki 6)": "Main stats (inner 6)",
+  "Stat": "Stat",
+  "Her puan": "Per point",
+  "Tanrı statları (dış halka)": "Deity stats (outer ring)",
+  "Tanrı": "Deity",
+  "Her puan listelenen her etkiye %0,1 ekler (10 puan ≈ %1). Kaynak: aion2data.com ve lum.gg. Oyun güncellenince değerler değişebilir.": "Each point adds 0.1% to every listed effect (10 points ≈ 1%). Sources: aion2data.com and lum.gg. Values may change with game updates.",
+  "Seçtiklerim": "Selected items",
+  "Oyun açıkken sağ altta göster": "Show at the bottom right while gaming",
+  "Uygulama arka plandayken (örneğin oyun açıkken) seçtiklerin ekranın sağ altında görünür": "While the app is in the background (for example while gaming), your selected items show at the bottom right of the screen",
+  "Uygulamadan çıkıp oyuna geçince seçtiklerin sağ altta görünecek. Oyunu Pencereli ya da Kenarlıksız pencere modunda aç.": "When you switch from the app to the game, your selected items show at the bottom right. Run the game in Windowed or Borderless windowed mode."
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';

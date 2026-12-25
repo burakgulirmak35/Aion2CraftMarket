@@ -482,8 +482,34 @@ function setWatchPanel(open) {
   $('#watchShow').setAttribute('aria-expanded', String(open));
   $('#watchShow').classList.toggle('active', open);
 }
+// Selected items in a small always-on-top card at the bottom right while the app is in the background.
+function overlayEnabled() { return state.store.settings.overlay === true; }
+function overlayPayload() {
+  const saved = savedMarket();
+  return {
+    title: uiText("Seçtiklerim"),
+    time: saved ? new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : '',
+    items: watchedItems().map(id => {
+      const local = snapshotPrice(id, 'server'), world = snapshotPrice(id, 'world');
+      const value = local ?? world;
+      return { id, name: marketName(id), value, price: value != null ? fmt(value) : '–', market: local != null ? 'Local' : world != null ? 'World' : '' };
+    })
+  };
+}
+function syncOverlay() {
+  const box = $('#overlayToggle');
+  if (box) box.checked = overlayEnabled();
+  window.api.setOverlay?.(overlayEnabled(), overlayPayload()).catch(() => null);
+}
+$('#overlayToggle')?.addEventListener('change', async (e) => {
+  await patch({ settings: { overlay: e.target.checked } });
+  syncOverlay();
+  if (e.target.checked) toast(uiText("Uygulamadan çıkıp oyuna geçince seçtiklerin sağ altta görünecek. Oyunu Pencereli ya da Kenarlıksız pencere modunda aç."));
+});
+
 function renderWatchList(addedId = null) {
   syncStars();
+  syncOverlay();
   const list = $('#watchList');
   const ids = watchedItems();
   $('#watchShow').textContent = uiText("Seçtiklerimi göster") + ' (' + ids.length + ')';
@@ -633,6 +659,7 @@ function updateToolBadges() {
 function onPricesLoaded() {
   refreshGoal();
   historyCache.clear();
+  pastWorld.clear();
   updateToolBadges();
   checkPriceAlerts();
   loadCatalog().then(() => { renderWatchList(); checkWatch(); });
@@ -765,6 +792,60 @@ async function openMustBuy() {
   starOnly.addEventListener('change', () => { limit = 200; draw(); });
   draw();
 }
+
+// ---------- Main Stats guide ----------
+// What each stat on the in-game Main Stats screen gives. Every point adds 0.1% to each effect (about 1% per 10 points).
+// Sources: aion2data.com/stats (game version 2026.11.11) and lum.gg/aion-2/guides/stats-explained.
+const MAIN_STATS = [
+  ['Might', 'Saldırı (Attack) +%0,1'],
+  ['Dexterity', 'Kaçınma (Evasion) +%0,1 · Blok (Block) +%0,1 · Kritik direnci (Critical Hit Resist) +%0,1'],
+  ['Precision', 'İsabet (Accuracy) +%0,1 · Kritik vuruş (Critical Hit) +%0,1'],
+  ['Willpower', 'Durum etkisi direnci (Status Effect Resist) +%0,1'],
+  ['Intelligence', 'Durum etkisi şansı (Status Effect Chance) +%0,1'],
+  ['Constitution', 'Can (HP) +%0,1']
+];
+const DEITY_STATS = [
+  ['Justice', 'Nezekan', 'Savunma (Defense) +%0,1 · Perfect şansı +%0,1'],
+  ['Freedom', 'Vaizel', 'İsabet (Accuracy) +%0,1 · Kaçınma (Evasion) +%0,1'],
+  ['Illusion', 'Kaisinel', 'Bekleme süresi (Cooldown) −%0,1 · Endurance delme (Endurance Penetration) +%0,1'],
+  ['Life', 'Yustiel', 'Can (HP) +%0,1 · Yenilenme (Regeneration) şansı +%0,1'],
+  ['Time', 'Siel', 'Savaş hızı (Combat Speed) +%0,1 · Double direnci (Double Resist) +%0,1'],
+  ['Space', 'Israphel', 'Hareket hızı (Move Speed) +%0,1 · Blok (Block) +%0,1'],
+  ['Destiny', 'Marchutan', 'MP +%0,1 · Endurance şansı +%0,1'],
+  ['Wisdom', 'Lumiel', 'MP maliyeti (MP Cost) −%0,1 · Double şansı +%0,1'],
+  ['Death', 'Triniel', 'Kritik vuruş (Critical Hit) +%0,1 · Yenilenme delme (Regeneration Penetration) +%0,1'],
+  ['Destruction', 'Zikel', 'Saldırı (Attack) +%0,1 · Perfect direnci (Perfect Resist) +%0,1']
+];
+function statsText(text) {
+  if (uiLanguage !== 'en') return text;
+  // English UI: keep the in-game English name in brackets, decimal point instead of comma
+  return text.replace(/[^·]*?\(([^)]+)\)/g, (m, en) => ' ' + en).replace(/%0,1/g, '0.1%').replace(/ şansı/g, ' Chance').replace(/ direnci/g, ' Resist').replace(/^\s+/, '').replace(/·\s+/g, '· ');
+}
+function setStatsPanel(open) {
+  const panel = $('#statsPanel'), btn = $('#statsBtn');
+  if (open) {
+    const table = (head, rows) => h('table', { class: 'stats-table' },
+      h('thead', {}, h('tr', {}, head.map(t => h('th', { text: t })))),
+      h('tbody', {}, rows.map(r => h('tr', {}, r.map((v, i) => h('td', { class: i === r.length - 1 ? 'eff' : 'name', text: i === r.length - 1 ? statsText(v) : v }))))));
+    panel.replaceChildren(
+      h('header', {}, h('strong', { id: 'statsTitle', text: uiText("Main Stats · ne verir?") }),
+        h('button', { class: 'btn ghost small', 'aria-label': uiText("Kapat"), text: '×', onclick: () => setStatsPanel(false) })),
+      h('h4', { text: uiText("Ana statlar (ortadaki 6)") }),
+      table([uiText("Stat"), uiText("Her puan")], MAIN_STATS),
+      h('h4', { text: uiText("Tanrı statları (dış halka)") }),
+      table([uiText("Stat"), uiText("Tanrı"), uiText("Her puan")], DEITY_STATS),
+      h('p', { class: 'small muted', text: uiText("Her puan listelenen her etkiye %0,1 ekler (10 puan ≈ %1). Kaynak: aion2data.com ve lum.gg. Oyun güncellenince değerler değişebilir.") }));
+    const r = btn.getBoundingClientRect();
+    panel.hidden = false;
+    panel.style.top = (r.bottom + 6) + 'px';
+    panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + 'px';
+  } else panel.hidden = true;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.classList.toggle('active', open);
+}
+$('#statsBtn').addEventListener('click', () => setStatsPanel($('#statsPanel').hidden));
+document.addEventListener('mousedown', e => { if (!$('#statsPanel').hidden && !e.target.closest('#statsPanel, #statsBtn')) setStatsPanel(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#statsPanel').hidden) setStatsPanel(false); });
 
 // ---------- Odyle advice ----------
 const ODYLE_TIERS = ['610610013', '610610014', '610610015', '610610016'];

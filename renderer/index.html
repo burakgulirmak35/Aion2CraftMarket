@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.13.2</div>
+    <div class="brand"><span class="brand-mark">A2</span> Craft Market 0.13.3</div>
     <div class="topbar-group">
       <label>Bölge
         <select id="regionSelect">
@@ -30,12 +30,14 @@
       <button id="mustBuyBtn" class="btn must-buy" title="Bütün itemler haftalık fiyatına göre en uygundan en pahalıya">⭐ MustBuy</button>
       <button id="questBtn" class="btn" title="Bakarma · İlk 50 tarifi çevrimiçi ara">Çevrimiçi ara</button><button id="profitBtn" class="btn primary" title="Son fiyatlarla kâra göre sıralanmış ürünleri göster">Kâr Sıralaması</button>
       <button id="odyleBtn" class="btn" title="Odyle türleri, morph ile ne yapılır ve kâr/zarar">💎 Odyle önerileri</button>
+      <button id="statsBtn" class="btn" aria-haspopup="true" aria-expanded="false" aria-controls="statsPanel" title="Main Stats ekranındaki her statın ne verdiği">📊 Statlar</button>
       <div class="watch-bar">
         <button class="btn" id="watchShow" aria-haspopup="true" aria-expanded="false" aria-controls="watchPanel"></button>
         <button class="btn" id="watchAdd" aria-label="Takibe ürün ekle" title="Takibe ürün ekle">+</button>
         <div id="watchPanel" class="watch-panel" hidden>
           <div id="watchList" class="watch-list"></div>
           <div id="watchEmpty" class="muted small watch-empty">Henüz seçtiğin ürün yok. Yıldıza ya da + düğmesine bas.</div>
+          <label class="watch-overlay small" title="Uygulama arka plandayken (örneğin oyun açıkken) seçtiklerin ekranın sağ altında görünür"><input type="checkbox" id="overlayToggle"> <span>Oyun açıkken sağ altta göster</span></label>
         </div>
       </div>
     </div>
@@ -94,6 +96,7 @@
     <aside class="detail" id="detail"></aside>
   </div>
 
+  <aside id="statsPanel" class="stats-panel" role="dialog" aria-labelledby="statsTitle" hidden></aside>
   <aside id="suggestPopup" class="suggest-popups" role="status" aria-live="polite" hidden></aside>
   <dialog id="appUpdate" aria-labelledby="updateTitle" aria-describedby="updateDetail">
     <img src="burak-avatar.jpg" width="48" height="48" alt="@burakgulirmak35">

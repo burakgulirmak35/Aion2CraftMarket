@@ -1336,12 +1336,42 @@ function craftSuggestions(limit, profits = computeProfitRows()) {
 
 // Best Local -> World resales at the latest prices. Items with a single World listing are skipped:
 // one listing is easy to undercut and often a typo.
+// Items with a Local price but no World listing right now: use the median of the cheapest World listing
+// over the last 7 days (Questlog history) so they can still be suggested, clearly marked.
+// Questlog records listing prices, not completed sales.
+const PAST_WORLD_MIN_HOURS = 3, PAST_WORLD_MAX_ITEMS = 60;
+const pastWorld = new Map();
+async function loadPastWorld() {
+  const snapshot = savedMarket();
+  if (!snapshot || typeof loadHistory !== 'function') return;
+  const ids = Object.entries(snapshot.prices || {})
+    .filter(([id, m]) => (manualPrice(id) ?? m.price) > 0 && !((manualWorldPrice(id) ?? m.worldPrice) > 0) && !pastWorld.has(serverKey() + ':' + id))
+    .map(([id]) => id).filter(id => item(id)?.tradable !== false && allowedSuggestion(id)).slice(0, PAST_WORLD_MAX_ITEMS);
+  await Promise.all(ids.map(async id => {
+    const points = await loadHistory(id, true, '7d').catch(() => null);
+    const kept = points?.length ? Planner.trimOutliers(points).kept : [];
+    const lows = kept.map(p => p.low).sort((a, b) => a - b);
+    pastWorld.set(serverKey() + ':' + id, lows.length >= PAST_WORLD_MIN_HOURS
+      ? { value: lows[Math.floor(lows.length / 2)], hours: lows.length, last: kept[kept.length - 1].t } : null);
+  }));
+}
 function tradeSuggestions(limit) {
   const snapshot = savedMarket();
   if (!snapshot) return [];
   const out = [];
   for (const [id, m] of Object.entries(snapshot.prices || {})) {
-    const local = manualPrice(id) ?? m.price, world = manualWorldPrice(id) ?? m.worldPrice;
+    const local = manualPrice(id) ?? m.price;
+    let world = manualWorldPrice(id) ?? m.worldPrice, past = null;
+    if (local > 0 && !(world > 0)) {
+      past = pastWorld.get(serverKey() + ':' + id);
+      if (!past) continue;
+      world = past.value;
+      const it = state.store.items[id] || state.catalog?.get(id) || { id, name: uiText("Ürün #") + id };
+      if (it.tradable === false || !allowedSuggestion(id)) continue;
+      const est = CostEngine.tradeEstimate(local, world, null, 1);
+      if (est.profit > 0) out.push({ id, it, local, world, past, ...est });
+      continue;
+    }
     if (local == null || world == null || (m.worldListings ?? 0) < 2) continue;
     if (manualWorldPrice(id) == null && isPriceSpike(world, m.worldMedian7d)) continue;
     if (rmtRisk(id, m, 'world')) continue;
@@ -1361,6 +1391,8 @@ async function showSuggestionPopup(profits) {
   const snapshot = savedMarket();
   await loadCatalog();
   if (!useQuest() || savedMarket() !== snapshot || state.store.settings.autoRefresh === false) return;
+  await loadPastWorld().catch(() => null);
+  if (savedMarket() !== snapshot) return;
   const trades = tradeSuggestions(POPUP_COUNT), crafts = craftSuggestions(POPUP_COUNT, profits).top;
   if (!trades.length && !crafts.length) { box.hidden = true; return; }
   const entry = (it, line, onclick) => h('button', { class: 'pop-item', onclick },
@@ -1376,7 +1408,8 @@ async function showSuggestionPopup(profits) {
   };
   box.replaceChildren(
     card(uiText("Al-Sat"), trades.map(t => entry(t.it,
-      `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ")}${fmt(t.world)} · +${fmt(t.profit)}${range24h(t.id) ? ' · ' + uiText("24s ") + rangeText(t.id) : ''}`,
+      t.past ? `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ~")}${fmt(t.world)} · +${fmt(t.profit)} · ⚠ ${fill("World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).", { hours: t.past.hours })}`
+      : `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ")}${fmt(t.world)} · +${fmt(t.profit)}${range24h(t.id) ? ' · ' + uiText("24s ") + rangeText(t.id) : ''}`,
       () => { box.hidden = true; openTrades(t.it.name); })), uiText("Şu an kârlı al-sat yok.")),
     card('Craft', crafts.map(c => entry(item(c.id),
       `+${fmt(c.top)} · ${uiText("sat: ")}${WHERE_LONG[c.sellWhere] || ''} ${fmt(c.sell)}${c.viaBest ? ' · ' + uiText("en ucuz yol") : ''}`,

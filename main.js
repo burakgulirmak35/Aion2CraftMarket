@@ -1,5 +1,5 @@
 // Aion2 Craft Market - Electron main process
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -276,6 +276,48 @@ function registerIpc() {
   });
 }
 
+// ---------- in-game overlay ----------
+// A separate always-on-top window at the bottom right of the screen with the selected items.
+// It is click-through and never takes focus. It does not read from or inject into the game.
+let overlayWin = null, overlayData = null, overlayOn = false;
+const OVERLAY_W = 360, OVERLAY_H = 420, OVERLAY_MARGIN = 16;
+function placeOverlay() {
+  const area = screen.getPrimaryDisplay().workArea;
+  overlayWin.setBounds({ x: area.x + area.width - OVERLAY_W - OVERLAY_MARGIN, y: area.y + area.height - OVERLAY_H - OVERLAY_MARGIN, width: OVERLAY_W, height: OVERLAY_H });
+}
+function ensureOverlay() {
+  if (overlayWin && !overlayWin.isDestroyed()) return overlayWin;
+  overlayWin = new BrowserWindow({
+    width: OVERLAY_W, height: OVERLAY_H, show: false, frame: false, transparent: true, resizable: false, movable: false,
+    focusable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, fullscreenable: false,
+    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  overlayWin.setAlwaysOnTop(true, 'screen-saver');
+  overlayWin.setIgnoreMouseEvents(true);
+  overlayWin.setVisibleOnAllWorkspaces(true);
+  placeOverlay();
+  overlayWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
+  overlayWin.webContents.on('did-finish-load', () => { if (overlayData) overlayWin.webContents.send('overlay:data', overlayData); });
+  overlayWin.on('closed', () => { overlayWin = null; });
+  return overlayWin;
+}
+// Shown while the app is in the background (for example while playing), hidden while the app has focus.
+function syncOverlay() {
+  const background = mainWin && !mainWin.isDestroyed() && (!mainWin.isFocused() || !mainWin.isVisible() || mainWin.isMinimized());
+  const want = overlayOn && overlayData?.items?.length && background;
+  if (!want) { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.hide(); return; }
+  const win = ensureOverlay();
+  placeOverlay();
+  if (!win.isVisible()) win.showInactive();
+}
+ipcMain.handle('overlay:set', (_e, on, data) => {
+  overlayOn = !!on;
+  if (data) overlayData = data;
+  if (overlayWin && !overlayWin.isDestroyed() && overlayData) overlayWin.webContents.send('overlay:data', overlayData);
+  syncOverlay();
+  return overlayOn;
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 600,
@@ -289,6 +331,9 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   mainWin = win;
+  win.on('focus', syncOverlay);
+  for (const ev of ['blur', 'minimize', 'restore', 'hide', 'show']) win.on(ev, syncOverlay);
+  win.on('closed', () => { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); });
 }
 
 if (app.isPackaged && !app.requestSingleInstanceLock()) app.quit();

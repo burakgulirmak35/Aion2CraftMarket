@@ -371,6 +371,16 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .watch-list .watch-price { flex:1; text-align:left; display:flex; gap:4px; }
 .watch-list .watch-price span { max-width:none; flex:1; }
 .watch-empty { padding:6px 4px; }
+.stats-panel { position:fixed; z-index:61; width:min(620px, 94vw); max-height:78vh; overflow-y:auto; padding:12px 14px; background:var(--panel); border:1px solid #3d5a8f; border-radius:12px; box-shadow:0 14px 34px rgba(0,0,0,.5); }
+.stats-panel[hidden] { display:none; }
+.stats-panel header { display:flex; align-items:center; justify-content:space-between; }
+.stats-panel h4 { margin:12px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.stats-table { width:100%; border-collapse:collapse; font-size:13px; }
+.stats-table th { text-align:left; font-weight:600; color:#bdcbe0; background:var(--panel2); padding:6px 8px; }
+.stats-table td { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+.stats-table td.name { white-space:nowrap; font-weight:600; }
+.stats-table td.name + td.name { font-weight:400; color:var(--muted); }
+.watch-overlay { display:flex; align-items:center; gap:6px; margin-top:8px; padding:6px 4px 2px; border-top:1px solid var(--line); color:var(--muted); cursor:pointer; }
 .watch-exit,.watch-chip { flex:none; border:1px solid #3d6b5a; border-radius:7px; overflow:hidden; background:var(--panel2); }
 .watch-exit { display:flex; align-items:center; white-space:nowrap; }
 .watch-exit button,.watch-chip button { border:0; background:transparent; padding:5px 8px; }

@@ -8,6 +8,7 @@
 !/updater.js
 !/market.js
 !/preload.js
+!/overlay-preload.js
 !/questlog.js
 !/renderer/
 !/data/
