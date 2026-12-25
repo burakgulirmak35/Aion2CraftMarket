@@ -113,8 +113,7 @@ function batchSection(id) {
   input.addEventListener('input', draw);
   draw();
   return [h('h3', {}, h('span', { text: uiText("Toplu craft") })),
-    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Adet") }), input,
-      h('button', { class: 'btn small', text: uiText("Alışveriş listesine ekle"), onclick: () => addToShopping(id, batchQty.get(String(id)) || 1) })),
+    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Adet") }), input),
     out];
 }
 
@@ -445,10 +444,7 @@ function changeWatch(id, add) {
     }
   }
   renderWatchList(add ? id : null);
-  if (add) {
-    $('#watchList').scrollLeft = $('#watchList').scrollWidth;
-    checkWatch([id]);
-  }
+  if (add) checkWatch([id]);
 }
 // Star on each crafting tree card: filled = in the watch bar.
 function syncStars() {
@@ -473,10 +469,25 @@ function starButton(id) {
   star.setAttribute('aria-pressed', String(on));
   return star;
 }
+// Selected items live in a popup under one button instead of a scrolling row.
+function setWatchPanel(open) {
+  const panel = $('#watchPanel');
+  panel.hidden = !open;
+  if (open) {
+    // fixed to the button so the top bar's overflow does not clip it
+    const r = $('#watchShow').getBoundingClientRect();
+    panel.style.top = (r.bottom + 6) + 'px';
+    panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + 'px';
+  }
+  $('#watchShow').setAttribute('aria-expanded', String(open));
+  $('#watchShow').classList.toggle('active', open);
+}
 function renderWatchList(addedId = null) {
   syncStars();
   const list = $('#watchList');
   const ids = watchedItems();
+  $('#watchShow').textContent = uiText("Seçtiklerimi göster") + ' (' + ids.length + ')';
+  $('#watchEmpty').hidden = ids.length > 0;
   const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches;
   for (const chip of list.querySelectorAll('.watch-chip')) {
     if (ids.includes(chip.dataset.id)) continue;
@@ -499,7 +510,7 @@ function renderWatchList(addedId = null) {
     if (!chip) {
       chip = h('div', { class: 'watch-chip', dataset: { id } },
         h('button', { id: id === '610610013' ? 'watchBtn' : null, class: 'watch-price',
-          onclick: () => openWatch(id) }, h('span'), document.createTextNode('')),
+          onclick: () => { setWatchPanel(false); openWatch(id); } }, h('span'), document.createTextNode('')),
         h('button', { class: 'watch-remove', text: '×', title: uiText("Takipten çıkar"),
           onclick: () => changeWatch(id, false) }));
       list.append(chip);
@@ -632,12 +643,9 @@ function detailTools(id) {
     goalRecipes(id).length ? goalButton('Craft hedefi yap', () => startGoal(String(id)), 'small') : null,
     historySection(id),
     batchSection(id),
-    alertSection(id),
     h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn small', text: uiText("Kâr takibine kaydet"), onclick: () => openLedger(id) }))
   ].flat(Infinity).filter(Boolean);
 }
-$('#shoppingBtn').addEventListener('click', openShopping);
-$('#alertsBtn').addEventListener('click', openAlerts);
 $('#ledgerBtn').addEventListener('click', () => openLedger());
 $('#odyleBtn').addEventListener('click', () => openOdyle());
 
@@ -675,5 +683,8 @@ function openOdyle() {
     sections), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
   $('#modalRoot .modal').classList.add('odyle-modal');
 }
-$('#watchAdd').addEventListener('click', openWatchPicker);
+$('#watchAdd').addEventListener('click', () => { setWatchPanel(false); openWatchPicker(); });
+$('#watchShow').addEventListener('click', (e) => { e.stopPropagation(); setWatchPanel($('#watchPanel').hidden); });
+document.addEventListener('mousedown', (e) => { if (!$('#watchPanel').hidden && !e.target.closest('#watchPanel, #watchShow')) setWatchPanel(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#watchPanel').hidden) setWatchPanel(false); });
 

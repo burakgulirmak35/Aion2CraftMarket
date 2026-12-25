@@ -27,14 +27,13 @@ app.on('browser-window-created',(_,win)=>{
       assert.deepEqual(JSON.parse(await js("JSON.stringify(alertsList().map(a=>!!a.triggered))")),[true,false]);
       await js("checkPriceAlerts()"); await new Promise(r=>setTimeout(r,200));
       assert.equal(await js("document.querySelectorAll('#toolPopup .tool-card').length"),1,'fires once');
-      assert.equal(await js("document.getElementById('alertsBtn').dataset.count"),'1');
 
       // detail panel: history (offline), batch craft and alert sections
       await js('openItem("610670042")');
       await wait("document.querySelector('#detail .price-chart')?.innerText.includes('ilan geçmişi yok')");
       const heads=await js("[...document.querySelectorAll('#detail h3')].map(x=>x.firstChild.textContent).join('|')");
-      for(const t of ['Fiyat geçmişi','Toplu craft','Fiyat alarmı']) assert(heads.includes(t),t);
-      assert.match(await js("document.querySelector('#detail .alert-row').innerText"),/Local ≤ 5\.000/);
+      for(const t of ['Fiyat geçmişi','Toplu craft']) assert(heads.includes(t),t);
+      assert(!heads.includes('Fiyat alarmı'),'alert section removed');
 
       // 10 Targena by morph: 4 Fresh Targena (1 -> 3), only 3 listings so the 4th is at the 7 day median
       const plan=JSON.parse(await js("JSON.stringify(shoppingPlan([{itemId:'610670042',qty:10}],true))"));

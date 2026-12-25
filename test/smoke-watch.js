@@ -28,6 +28,13 @@ app.on('browser-window-created',(_,win)=>{
         loadHistory=async()=>Array.from({length:100},(_,i)=>({low:5000+i*10}));
         document.querySelector('.watch-option').click()`);
       await wait("document.querySelectorAll('.watch-chip').length===2 && !!document.querySelector('[data-key*=\"610670042:server\"]')");
+      assert.equal(await js("document.getElementById('watchPanel').hidden"),true);
+      assert.match(await js("document.getElementById('watchShow').textContent"),/\(2\)/);
+      await js("document.getElementById('watchShow').click()");
+      assert.equal(await js("document.getElementById('watchPanel').hidden"),false,'popup opens');
+      assert.equal(await js("document.querySelectorAll('#watchPanel .watch-chip').length"),2);
+      await js("document.body.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))");
+      assert.equal(await js("document.getElementById('watchPanel').hidden"),true,'outside click closes');
       assert.equal(await js("document.querySelectorAll('[data-key^=watch]').length"),1);
       await js("document.querySelector('[data-key^=watch] button').click();checkWatch(['610670042'])");
       assert.equal(await js("document.querySelectorAll('[data-key^=watch]').length"),0);

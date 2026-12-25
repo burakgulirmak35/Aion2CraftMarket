@@ -490,6 +490,8 @@ const englishLabels = {
   "Takibe ürün ekle": "Add to watchlist",
   "Takipten çıkar": "Remove from watchlist",
   "Takibe al": "Add to watchlist",
+  "Seçtiklerimi göster": "Show selected items",
+  "Henüz seçtiğin ürün yok. Yıldıza ya da + düğmesine bas.": "No selected items yet. Press a star or the + button.",
   "En iyi yolu göster": "Show best path",
   "Bütün yolu göster": "Show all paths",
   "Ağaçta sadece en ucuz (en kârlı) yol görünür": "Only the cheapest (most profitable) path is shown in the tree",
