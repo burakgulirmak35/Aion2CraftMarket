@@ -317,7 +317,10 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .modal > h2::after { padding-top: 2px; text-align: left; }
 
 .trade-results tbody tr{cursor:pointer}
-.trade-history{width:min(440px,92vw);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 60px #0008}
+.trade-history{width:min(560px,92vw);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 60px #0008}
+.trade-history .trade-chart{margin-top:14px}
+.trade-history .trade-chart h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;font-size:14px}
+.trade-history .trade-chart .range-buttons{display:flex;gap:4px}
 .trade-history::backdrop{background:#050912aa}
 .history-head{display:flex;align-items:center;gap:10px;font-size:15px}
 .history-head button{margin-left:auto;font-size:13px}

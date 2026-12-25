@@ -23,6 +23,12 @@ app.on('browser-window-created',(_,win)=>{
       }
       console.log(await js("document.querySelector('.trade-history').innerText"));
       assert.equal(await js("document.querySelectorAll('.trade-history tbody td').length"),4);
+      for(let i=0;i<80;i++){
+        if(await js("!!document.querySelector('.trade-history .trade-chart svg, .trade-history .trade-chart .price-chart .muted:not(:empty)')"))break;
+        await new Promise(r=>setTimeout(r,250));
+      }
+      assert.equal(await js("document.querySelector('.trade-history .trade-chart .range-buttons .on').textContent"),'7g');
+      assert.equal(await js("!!document.querySelector('.trade-history .trade-chart .chart-svg')"),true,'7 day chart');
       await js("document.querySelector('.trade-history button').click()");
       assert.equal(await js("!!document.querySelector('.trade-item') && !document.querySelector('.trade-history[open]')"),true);
       app.exit(0);

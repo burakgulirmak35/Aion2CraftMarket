@@ -1649,6 +1649,8 @@ function showTradeHistory(r) {
       h('button',{class:'btn',text:uiText("Kapat"),onclick:()=>dialog.close()})),
     h('p',{text:uiText("Son 24 saat · Birim fiyat (Kina)")}),
     h('table',{},h('thead',{},h('tr',{},['Pazar','En düşük','En yüksek'].map(label=>h('th',{text:uiText(label)})))),body),
+    // last week's chart below the 24h table
+    (()=>{historyRange.value='7d';const s=historySection(r.id);return s?h('div',{class:'trade-chart'},s):'';})(),
     h('p',{class:'muted',text:uiText("Questlog’da kaydedilen en ucuz ilanların fiyat aralığıdır. Gerçekleşen satışlar gösterilmez.")}));
   dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
   dialog.addEventListener('close',()=>dialog.remove());
