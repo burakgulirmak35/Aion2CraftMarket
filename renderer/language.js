@@ -533,6 +533,8 @@ const englishLabels = {
   "Yöntemler adet başı maliyete göre en ucuzdan en pahalıya sıralı. Morph oranları data/morph.json dosyasından gelir.": "Methods are sorted by cost per unit, cheapest first. Morph ratios come from data/morph.json.",
   "Bu item için yöntem bulunamadı.": "No method found for this item.",
   "← Geri": "← Back",
+  "Silah, zırh, guard ve aksesuarları listede göster": "Show weapons, armor, guards and accessories in the list",
+  "Ekipmanı göster": "Show equipment",
   "Üstteki GearCraft ya da ItemCraft düğmesinden bir item seç. Yanında yapım yöntemleri oklarla açılır, her malzemenin altında server'daki en ucuz market fiyatı ve elde etme yolları görünür.": "Pick an item with the GearCraft or ItemCraft button at the top. Its crafting methods open next to it with arrows, and every material shows the cheapest market price on your server and ways to get it.",
   "Silah, zırh, guard ve aksesuar craftları (yanma dahil)": "Weapon, armor, guard and accessory crafts (failures included)",
   "Malzeme, iksir, yemek ve diğer craftlar": "Material, potion, food and other crafts",

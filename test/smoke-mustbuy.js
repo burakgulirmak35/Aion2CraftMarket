@@ -3,9 +3,10 @@ const {app}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const dir=fs.mkdtempSync(path.join(app.getPath('temp'),'aion-mustbuy-'));
 app.setPath('userData',dir);
-const prices={610610013:{ok:true,price:3000,median7d:4500,listings:5},610670042:{ok:true,price:4000,median7d:4000,worldPrice:9000,worldMedian7d:7000,listings:3,worldListings:4}};
+const prices={110120021:{ok:true,price:100,median7d:1000,listings:2},511000001:{ok:true,price:200,median7d:1000,listings:2},610610013:{ok:true,price:3000,median7d:4500,listings:5},610670042:{ok:true,price:4000,median7d:4000,worldPrice:9000,worldMedian7d:7000,listings:3,worldListings:4}};
 fs.writeFileSync(path.join(dir,'aion2-data.json'),JSON.stringify({settings:{autoRefresh:false},questPrices:{'EU-1316':{at:new Date().toISOString(),worldId:63,prices}}}));
 const now=Date.now();
+const marketNameFix=id=>'#'+id;
 global.fetch=async url=>{
   url=decodeURIComponent(String(url));
   if(!url.includes('getItemHistory'))throw Error('offline fixture');
@@ -23,11 +24,20 @@ app.on('browser-window-created',(_,win)=>{
     try{
       await sleep(1000);
       js("openMustBuy()");
-      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-buy-table tbody .cell-item').length===2"));i++)await sleep(100);
+      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-buy-table tbody .cell-item').length===3"));i++)await sleep(100);
       const align=JSON.parse(await js("JSON.stringify([...document.querySelectorAll('.must-buy-table tbody tr:first-child td, .must-buy-table thead th')].map(c=>getComputedStyle(c).textAlign))"));
       console.log(align.join(' '));
       // header and row cells from the 3rd column on are centred
       assert.deepEqual(align.slice(2,6),['center','center','center','center']);assert.deepEqual(align.slice(8,12),['center','center','center','center']);
+      // gear is hidden by default, wings and materials always show
+      const ids=()=>js("JSON.stringify([...document.querySelectorAll('.must-buy-table tbody tr')].map(r=>r.querySelector('.cell-item')?.textContent))");
+      let shown=JSON.parse(await ids());console.log(shown.join(', '));
+      assert.equal(shown.length,3);assert.ok(!shown.some(n=>/110120021/.test(n)||n===marketNameFix('110120021')));
+      assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^3 item/);
+      await js("[...document.querySelectorAll('.must-buy label')].find(l=>/Ekipman/.test(l.textContent)).querySelector('input').click();1");
+      shown=JSON.parse(await ids());assert.equal(shown.length,4,'gear shown when ticked');
+      assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^4 item/);
+      await js("[...document.querySelectorAll('.must-buy label')].find(l=>/Ekipman/.test(l.textContent)).querySelector('input').click();1");
       await js("document.querySelector('.must-buy-table .cell-item').click();1");
       for(let i=0;i<40&&!(await js("!!document.querySelector('.trade-history[open] .chart-svg')"));i++)await sleep(100);
       assert.equal(await js("!!document.querySelector('.trade-history[open] .chart-svg')"),true,'chart popup');

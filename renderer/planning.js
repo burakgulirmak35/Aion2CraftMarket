@@ -754,17 +754,25 @@ async function openMustBuy() {
   const status = h('p', { class: 'muted small', text: uiText("Hesaplanıyor…") });
   const search = h('input', { type: 'search', placeholder: uiText("Item ara") });
   const starOnly = h('input', { type: 'checkbox' });
+  // Equipment (weapons, armor, guards, accessories) is hidden unless this is ticked; skins, wings,
+  // potions, scrolls and materials always show. The choice is remembered.
+  const gearBox = h('input', { type: 'checkbox' });
+  gearBox.checked = localStorage.getItem('mustBuyGear') === '1';
   const tbody = h('tbody');
   const table = h('table', { class: 'shop-table must-buy-table' },
     h('thead', {}, h('tr', {}, ['', uiText("Item"), uiText("Pazar"), uiText("Şu anki fiyat"), uiText("Haftalık fiyat"), uiText("Fark")].map(t => h('th', { text: t })))), tbody);
   modal('⭐ MustBuy', h('div', { class: 'must-buy' },
-    h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") }))),
+    h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") })),
+      h('label', { class: 'row', title: uiText("Silah, zırh, guard ve aksesuarları listede göster") }, gearBox, h('span', { text: uiText("Ekipmanı göster") }))),
     status, h('div', { class: 'must-buy-wrap' }, table)), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
   $('#modalRoot .modal').classList.add('wide');
   try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
   catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
   if (!tbody.isConnected) return;
-  const all = mustBuyRows();
+  const every = mustBuyRows();
+  let all = every;
+  const applyGear = () => { all = gearBox.checked ? every : every.filter(r => !equipmentGroup(item(r.id))); };
+  applyGear();
   let limit = 200;
   const draw = () => {
     const q = search.value.trim().toLowerCase();
@@ -790,6 +798,7 @@ async function openMustBuy() {
   };
   search.addEventListener('input', () => { limit = 200; draw(); });
   starOnly.addEventListener('change', () => { limit = 200; draw(); });
+  gearBox.addEventListener('change', () => { localStorage.setItem('mustBuyGear', gearBox.checked ? '1' : '0'); applyGear(); limit = 200; draw(); });
   draw();
 }
 
