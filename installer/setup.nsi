@@ -1,6 +1,8 @@
 ﻿Unicode true
 !include "FileFunc.nsh"
 Var UpdateMode
+!define MUI_ICON "..\build\icon.ico"
+!define MUI_UNICON "..\build\icon.ico"
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "Aion2 Craft Market"

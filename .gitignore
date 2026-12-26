@@ -15,6 +15,7 @@
 !/test/
 !/tools/
 !/installer/
+!/build/
 
 # Installer: keep only the hand-written scripts (payload/remove.nsh are generated).
 /installer/*

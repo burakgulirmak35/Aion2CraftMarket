@@ -1,4 +1,4 @@
-// Smoke: profit table with the user's real saved prices, World price input and ingredient breakdown.
+// Smoke: profit table with the user's real saved prices, World price is plain Questlog text (no input, old manual prices ignored) and ingredient breakdown.
 const { app } = require('electron');
 const fs = require('fs'); const path = require('path');
 const dir = require('path').join(require('os').tmpdir(),'a2smokeW'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -12,12 +12,13 @@ app.on('browser-window-created', (_e, win) => {
     const js = (c) => win.webContents.executeJavaScript(c);
     await js(`profitState.rows = computeProfitRows(); profitState.at = Date.now(); openProfitPanel(); 1`);
     await new Promise(r => setTimeout(r, 500));
-    // enter a World price for the top row's item, then expand it
-    await js(`(()=>{ const inp=document.querySelector('.profit input.world-in'); inp.value='230000'; inp.dispatchEvent(new Event('change')); return 1})()`);
+    // World prices are read-only Questlog text; a price typed in by an older version is ignored
+    const check = JSON.parse(await js(`(()=>{ const id=Object.keys(state.store.recipes).find(i=>marketWorldPrice(i)!=null); state.store.manualWorldPrices={[serverKey()]:{[id]:1}}; return JSON.stringify({inputs:document.querySelectorAll('.profit input.world-in').length, world:worldPrice(id), market:marketWorldPrice(id)}) })()`));
+    if (check.inputs !== 0 || check.world !== check.market) { console.error('FAIL world price', check); app.exit(1); return; }
     await new Promise(r => setTimeout(r, 700));
     await js(`document.querySelector('.profit tbody tr').click(); 1`);
     await new Promise(r => setTimeout(r, 500));
-    console.log('SMOKE', await js(`JSON.stringify({rows: document.querySelectorAll('.profit tbody > tr').length, detail: document.querySelectorAll('.ing-table tbody tr').length, chips:[...document.querySelectorAll('.ing-table .chip-where')].map(c=>c.textContent), first: document.querySelector('.profit tbody tr').innerText.replace(/\\s+/g,' ').slice(0,200), world: state.store.manualWorldPrices})`));
+    console.log('SMOKE', await js(`JSON.stringify({rows: document.querySelectorAll('.profit tbody > tr').length, detail: document.querySelectorAll('.ing-table tbody tr').length, chips:[...document.querySelectorAll('.ing-table .chip-where')].map(c=>c.textContent), first: document.querySelector('.profit tbody tr').innerText.replace(/\\s+/g,' ').slice(0,200), worldCell: document.querySelector('.profit tbody tr td:nth-child(4)')?.textContent})`));
     fs.writeFileSync(require('path').join(require('os').tmpdir(),'smokeW.png'), (await win.webContents.capturePage()).toPNG());
     await js(`closeModal(); openItem('610710009'); 1`);
     await new Promise(r => setTimeout(r, 800));

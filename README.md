@@ -1,4 +1,4 @@
-# Aion2 Craft Market
+# <img src="build/icon.png" width="40" align="top"> Aion2 Craft Market
 
 **Craft ağacı · Pazar fiyatları · Kâr hesabı** · Aion 2 için Windows uygulaması
 
@@ -23,7 +23,7 @@
 - **Statlar:** Main Stats ekranındaki 6 ana statın ve 10 tanrı statının ne verdiği.
 - **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
-- Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur, elle girilen fiyatlar önceliklidir.
+- Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur. Local fiyatlar elle girilebilir, World fiyatları her zaman Questlog'dan gelir.
 
 | GearCraft | Guard listesi |
 | :---: | :---: |
@@ -86,6 +86,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.10:** Yeni ay ikonu; World fiyatları sadece Questlog'dan (elle giriş kaldırıldı).
 - **0.13.9:** Öner bana yerine MustCraft; MustBuy ve MustCraft düğmeleri parlıyor.
 - **0.13.8:** MustBuy, Odyle ile yapılabilen malzemeleri göstermez.
 - **0.13.7:** MustBuy'da "Ekipmanı göster" kutucuğu.

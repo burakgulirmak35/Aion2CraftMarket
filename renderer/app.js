@@ -146,11 +146,8 @@ function listingsOf(id) {
   return mk && mk.ok && mk.listings != null ? mk.listings : null;
 }
 
-function manualWorldPrice(id) {
-  const m = (state.store.manualWorldPrices || {})[serverKey()] || {};
-  const v = m[String(id)];
-  return v == null || v === '' ? null : Number(v);
-}
+// World prices always come from Questlog; prices typed in by hand in older versions are ignored.
+function manualWorldPrice() { return null; }
 function marketWorldPrice(id) {
   const r = state.market.get(String(id));
   return r && r.ok && r.worldPrice != null ? r.worldPrice : null;
@@ -159,14 +156,6 @@ function worldPrice(id) {
   const m = manualWorldPrice(id);
   if (m != null) return m;
   return useQuest() ? marketWorldPrice(id) : null;
-}
-async function saveWorldPrice(id, v) {
-  const key = serverKey();
-  const all = { ...(state.store.manualWorldPrices || {}) };
-  const m = { ...(all[key] || {}) };
-  if (v === '' || v == null) delete m[String(id)]; else m[String(id)] = Number(v);
-  all[key] = m;
-  await patch({ manualWorldPrices: all });
 }
 // Buying: cheapest of server and World Market
 function priceOf(id) {
@@ -700,10 +689,6 @@ function renderDetail() {
     renderTree(); renderDetail();
   };
   manualInput.addEventListener('change', saveManual);
-  const wMan = manualWorldPrice(id);
-  const worldIn = h('input', { type: 'number', min: '0', step: '1', placeholder: uiText("World Market fiyatı"), value: wMan ?? '', class: 'grow' });
-  const saveWorld = async () => { await saveWorldPrice(id, worldIn.value.trim()); renderTree(); renderDetail(); };
-  worldIn.addEventListener('change', saveWorld);
 
   const srv = state.servers.find(s => String(s.serverId) === String(state.store.settings.serverId));
   panel.replaceChildren(h('div', {},
@@ -734,7 +719,6 @@ function renderDetail() {
     morphHint(id),
     typeof detailTools === 'function' ? detailTools(id) : null,
     h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("Elle fiyat") }), manualInput, man != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { manualInput.value = ''; saveManual(); } }) : null),
-    h('div', { class: 'row' }, h('span', { class: 'muted', text: uiText("World fiyatı") }), worldIn, wMan != null ? h('button', { class: 'btn small', text: uiText("Sil"), onclick: () => { worldIn.value = ''; saveWorld(); } }) : null),
     h('div', { class: 'small muted', text: uiText("Elle fiyat bu server için market fiyatının yerine geçer. World fiyatı %20 vergiyle hesaplanır, alışta ve satışta hangisi iyiyse o kullanılır.") }),
 
     h('h3', {}, h('span', { text: uiText("Yapım yöntemleri") }), h('button', { class: 'btn small', text: uiText("+ Ekle"), onclick: () => openMethodEditor(id) })),
@@ -1200,15 +1184,7 @@ function openProfitPanel() {
     h('option', { value: 'all', text: uiText("Tümü") }), [...ITEM_GROUP_KEYS, 'materials', 'other'].map(k => h('option', { value: k, text: labels[k] })));
   const hideCb = h('input', { type: 'checkbox' }); hideCb.checked = profitState.hideMissing;
   const gatherCb = gatherToggle(() => { if (profitState.rows) { profitState.rows = computeProfitRows(); draw(); } });
-  const worldInput = (r) => {
-    const inp = h('input', { type: 'number', min: '0', step: '1', class: `world-in ${r.wManual ? 'manual' : ''}`, placeholder: r.wPrice != null ? fmt(r.wPrice) : uiText("gir"), value: r.wManual ? r.wPrice : '' });
-    inp.addEventListener('change', async () => {
-      await saveWorldPrice(r.id, inp.value.trim());
-      const top = tableBox.scrollTop;
-      profitState.rows = computeProfitRows(); draw(); tableBox.scrollTop = top;
-    });
-    return inp;
-  };
+  const worldInput = (r) => r.wPrice != null ? fmt(r.wPrice) : '—';
   const draw = () => {
     pages.replaceChildren();
     if (!profitState.rows) { tableBox.replaceChildren(h('div', { class: 'muted', style: 'padding:20px', text: uiText("Fiyatları yenile. Üretilebilir ürünler ve malzemeler kontrol edilir.") })); return; }
@@ -1244,7 +1220,7 @@ function openProfitPanel() {
         const tr = h('tr', { class: isOpen ? 'open' : '', onclick: () => { if (isOpen) profitState.open.delete(rk); else profitState.open.add(rk); const top = tableBox.scrollTop; draw(); tableBox.scrollTop = top; }, title: uiText("Malzemelerin nereden alınacağını göster") },
           h('td', {}, h('div', { class: 'cell-item' }, iconEl(it, 'sm'), h('div', {}, h('div', { class: `grade-${it.grade}`, text: it.name }), h('div', { class: 'muted small', text: r.recipe.name || '' }), rmtChip(r.rmt)))),
           money(r.sPrice), r.localExcluded ? h('td', {class:'num muted', text:'—', title:uiText("World daha ucuz. Server ilanı satış hesabına alınmadı.")}) : money(r.sNet, r.sellWhere === 'server' ? 'best-sell' : 'muted'),
-          h('td', { class: 'num', onclick: (e) => e.stopPropagation(), title: uiText("World Market fiyatını elle gir (boş bırak = sil)") }, worldInput(r)),
+          h('td', { class: 'num', title: uiText("World Market fiyatı (Questlog)") }, worldInput(r)),
           money(r.wNet, r.sellWhere === 'world' ? 'best-sell' : 'muted'),
           h('td', { class: `num where-${r.sellWhere || ''}`, text: WHERE_TR[r.sellWhere] || '—' }), h('td', { class: 'num muted', text: r.listings ?? '—' }),
           h('td', { class: 'num small', title: rangeTitle(), text: rangeText(r.id) }),
@@ -1282,7 +1258,7 @@ function openProfitPanel() {
   modal(`${uiText("Kâr Sıralaması · ")}${state.store.settings.region} ${srv ? srv.serverName : ''}`, h('div', {},
     h('div', { class: 'row' }, btn, search, category,
       h('label', { class: 'row' }, hideCb, h('span', { class: 'muted', text: uiText("Sadece hesaplanabilenleri göster") })), gatherCb, h('span', { class: 'grow' }), status),
-    h('div', { class: 'small muted', text: uiText("Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatını tablodaki kutuya elle girebilirsin. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.") }),
+    h('div', { class: 'small muted', text: uiText("Minimum satış, birim maliyeti vergi sonrası aşan ilk tam Kina fiyatıdır. * Local alt sınırı World ilanından yüksek. World daha ucuzsa yalnızca World satışı hesaplanır. Diğer durumlarda Server (%10) ve World (%20) kesintileri sonrası en yüksek net gelir seçilir. World fiyatları Questlog'dan gelir. Malzeme maliyeti: her malzeme marketten ya da NPC'den hangisi ucuzsa. En ucuz yol: alt malzemeleri craft etmek daha ucuzsa onu kullanır. Elle girdiğin fiyatlar market fiyatının yerine geçer. Combo / Splendent şansı hesaba katılmaz.") }),
     tableBox, pages), []);
   document.querySelector('.modal').classList.add('wide');
   tableBox.addEventListener('pricesupdated', () => {
