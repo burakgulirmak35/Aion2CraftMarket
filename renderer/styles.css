@@ -596,3 +596,35 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .craft-pick-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .craft-pick-main small { color: var(--muted); font-size: 11px; }
 .craft-pick-price { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+
+/* ---------- Moon mascot (renderer/mascot.js) ---------- */
+.mascot { width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.mascot[hidden] { display: none; }
+.mascot svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.mascot .m-body, .mascot .m-eyes, .mascot .m-pupils, .mascot .m-brow, .mascot .m-mouth { transform-box: fill-box; transform-origin: center; }
+.mascot .m-brow, .mascot .m-sleep, .mascot .m-z { opacity: 0; }
+.mascot.m-blink .m-eyes { animation: m-blink .45s ease-in-out; }
+.mascot.m-glance .m-pupils { animation: m-glance 1.8s ease-in-out; }
+.mascot.m-brow .m-brow { animation: m-brow 1.6s ease-in-out; }
+.mascot.m-tilt .m-body { animation: m-tilt 1.7s ease-in-out; }
+.mascot.m-sigh .m-body { animation: m-sigh 1.8s ease-in-out; }
+.mascot.m-sigh .m-mouth { animation: m-flat 1.8s ease-in-out; }
+.mascot.m-spin .m-body { animation: m-spin .9s cubic-bezier(.4, 1.6, .5, 1); }
+.mascot.m-hop .m-body { animation: m-hop .7s ease-out; }
+.mascot.m-asleep .m-eyes { opacity: 0; }
+.mascot.m-asleep .m-sleep { opacity: 1; }
+.mascot.m-asleep .m-z { animation: m-z 3s ease-in-out infinite; }
+@keyframes m-blink { 0%, 100% { transform: scaleY(1); } 45%, 55% { transform: scaleY(.1); } }
+@keyframes m-glance { 0%, 100% { transform: translateX(0); } 20%, 45% { transform: translateX(-36px); } 60%, 85% { transform: translateX(6px); } }
+@keyframes m-brow { 0%, 100% { opacity: 0; transform: translateY(10px); } 20%, 75% { opacity: 1; transform: translateY(-18px) rotate(-6deg); } }
+@keyframes m-tilt { 0%, 100% { transform: rotate(0); } 25%, 70% { transform: rotate(-12deg); } }
+@keyframes m-sigh { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-6%) scale(1.04); } 60% { transform: translateY(4%) scale(.97, 1.02); } }
+@keyframes m-flat { 0%, 100% { transform: scaleY(1); } 30%, 70% { transform: scaleY(.2); } }
+@keyframes m-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes m-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-22%) rotate(-6deg); } 60% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes m-z { 0%, 100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-8%); } }
+@media (prefers-reduced-motion: reduce) {
+  .mascot.m-asleep .m-z { animation: none; opacity: .8; }
+  .mascot.m-blink .m-eyes { animation-duration: .7s; }
+  .mascot.m-glance .m-pupils { animation-duration: 2.7s; }
+}

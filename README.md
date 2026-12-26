@@ -23,6 +23,7 @@
 - **Statlar:** Main Stats ekranındaki 6 ana statın ve 10 tanrı statının ne verdiği.
 - **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
+- **Ay maskotu:** Üst çubuktaki ay ara sıra göz kırpar, yan bakar, kaş kaldırır ya da iç çeker; boşta kalınca uyuklar, tıklayınca döner. Ayarlar'dan kapatılabilir.
 - Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur. Local fiyatlar elle girilebilir, World fiyatları her zaman Questlog'dan gelir.
 
 | GearCraft | Guard listesi |
@@ -86,6 +87,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.12:** Üst çubukta ay maskotu: ara sıra göz kırpar, yan bakar, kaş kaldırır, boşta uyuklar.
 - **0.13.11:** MustBuy ve MustCraft büyük ikonlu kartlar; öneri kartları küçültülebiliyor.
 - **0.13.10:** Yeni ay ikonu; World fiyatları sadece Questlog'dan (elle giriş kaldırıldı).
 - **0.13.9:** Öner bana yerine MustCraft; MustBuy ve MustCraft düğmeleri parlıyor.

@@ -857,6 +857,7 @@ function openSettings() {
 
   const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
   const auto = h('input', { type: 'checkbox' }); auto.checked = s.autoRefresh !== false;
+  const mascot = h('input', { type: 'checkbox' }); mascot.checked = s.mascot !== false;
   const gearRate = h('input', { type: 'number', min: '1', max: '100', step: '1', value: gearSuccessRate() });
   modal(uiText("Ayarlar"), h('div', {},
     h('label', { class: 'field' }, h('span', { text: uiText("Arayüz dili") }), language),
@@ -867,13 +868,15 @@ function openSettings() {
     h('label', { class: 'field' }, h('span', { text: uiText("Ekipman craft başarı oranı (%)") }), gearRate),
     h('div', { class: 'small muted', text: uiText("Silah, zırh, guard ve aksesuar craftları yanabilir, yanınca bütün malzemeler gider. %20 = 4 kez yanar, 5. denemede tutar: maliyet 5 denemenin toplamı olur. Malzeme ve tüketim craftlarında yanma hesaplanmaz.") }),
     h('label', { class: 'row' }, auto, h('span', { text: uiText("Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster") })),
+    h('label', { class: 'row' }, mascot, h('span', { text: uiText("Üst çubuktaki ay maskotu (ara sıra komik hareketler)") })),
     h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
       h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(recipeBrowserGroup).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>recipeBrowserGroup(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
-    h('div', { class: 'small muted', text: uiText("Local ve World fiyatları Questlog’dan alınır. Elle girilen fiyatlar önceliklidir.") })
+    h('div', { class: 'small muted', text: uiText("Local ve World fiyatları Questlog’dan alınır. Elle girilen Local fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
-    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked,
+    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked, mascot: mascot.checked,
       gearCraftSuccess: Math.min(100, Math.max(1, Number(gearRate.value) || GEAR_SUCCESS_DEFAULT)) } });
     setLanguage(language.value);
+    if (typeof Mascot !== 'undefined') Mascot.apply();
     scheduleAutoRefresh();
 
     resetMarket(); closeModal(); renderAll(); refreshList();
@@ -1441,6 +1444,7 @@ async function autoRefresh() {
   document.querySelector('.profit-table-wrap')?.dispatchEvent(new Event('pricesupdated'));
   updatePriceStamp(); renderTree(); renderDetail(); refreshList();
   await showSuggestionPopup(profitState.rows);
+  if (typeof Mascot !== 'undefined') Mascot.cheer();
 }
 
 async function openSuggest() {
