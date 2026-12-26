@@ -769,7 +769,9 @@ async function openMustBuy() {
   try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
   catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
   if (!tbody.isConnected) return;
-  const every = mustBuyRows();
+  // Items any Odyle tier can be morphed into (directly or through a chain) are left out: they come from Odyle.
+  const fromOdyle = odyleMorphTargets();
+  const every = mustBuyRows().filter(r => !fromOdyle.has(String(r.id)));
   let all = every;
   const applyGear = () => { all = gearBox.checked ? every : every.filter(r => !equipmentGroup(item(r.id))); };
   applyGear();
@@ -855,6 +857,20 @@ function setStatsPanel(open) {
 $('#statsBtn').addEventListener('click', () => setStatsPanel($('#statsPanel').hidden));
 document.addEventListener('mousedown', e => { if (!$('#statsPanel').hidden && !e.target.closest('#statsPanel, #statsBtn')) setStatsPanel(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#statsPanel').hidden) setStatsPanel(false); });
+
+function odyleMorphTargets() {
+  const routes = [...state.morphs.values()].flat();
+  const reach = new Set(ODYLE_TIERS);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const r of routes) {
+      const from = String(r.input), to = String(r.output);
+      if (reach.has(from) && !reach.has(to)) { reach.add(to); grew = true; }
+    }
+  }
+  ODYLE_TIERS.forEach(id => reach.delete(id));
+  return reach;
+}
 
 // ---------- Odyle advice ----------
 const ODYLE_TIERS = ['610610013', '610610014', '610610015', '610610016'];

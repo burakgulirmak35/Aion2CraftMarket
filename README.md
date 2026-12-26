@@ -84,6 +84,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.8:** MustBuy, Odyle ile yapılabilen malzemeleri göstermez.
 - **0.13.7:** MustBuy'da "Ekipmanı göster" kutucuğu.
 - **0.13.6:** GearCraft ve ItemCraft düğmeleri; sol panel kaldırıldı, Craft hedefi üst çubukta.
 - **0.13.5:** Ekipman craftlarında yanma hesabı (varsayılan %20 başarı).
