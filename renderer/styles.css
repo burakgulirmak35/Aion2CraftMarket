@@ -514,7 +514,17 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .category-popup .category-list { max-height: 60vh; padding: 0; }
 
 /* MustBuy */
-.btn.must-buy { color: #ffd76a; border-color: #8a7130; font-weight: 600; }
+.btn.must-buy { color: #ffd76a; border-color: #8a7130; font-weight: 600; position: relative; }
+/* Glowing outline: the glow is a fixed shadow on a pseudo-element and only its opacity animates,
+   which the compositor handles without repainting (cheap next to the game). */
+.btn.must-buy::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  border: 1px solid #ffd76a; box-shadow: 0 0 12px 3px rgba(255, 200, 70, .75), inset 0 0 6px rgba(255, 215, 106, .35); opacity: .2; animation: must-glow 2.6s ease-in-out infinite; }
+.btn.must-craft::after { animation-delay: -1.3s; }
+@keyframes must-glow { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+/* With Windows animations turned off the glow still fades, only slower and softer (it does not move). */
+@media (prefers-reduced-motion: reduce) { .btn.must-buy::after { animation-name: must-glow-soft; animation-duration: 4s; } }
+@keyframes must-glow-soft { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+.must-craft-table td:last-child { text-align: right; }
 .must-buy > .row { gap: 12px; }
 .must-buy > .row input[type=search] { flex: 1; }
 .must-buy-wrap { max-height: 62vh; overflow-y: auto; }

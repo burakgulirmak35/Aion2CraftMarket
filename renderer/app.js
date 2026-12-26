@@ -1561,7 +1561,7 @@ async function boot() {
   $('#gatheringBtn').addEventListener('click', openGatheringPanel);
   $('#profitBtn').addEventListener('click', openProfitPanel);
   $('#tradeBtn').addEventListener('click', openTrades);
-  $('#suggestBtn').addEventListener('click', openSuggest);
+  $('#mustCraftBtn').addEventListener('click', () => openMustCraft());
   $('#refreshPricesBtn').addEventListener('click',refreshFrom);
   $('#exportBtn').addEventListener('click', async () => { const p = await window.api.exportData(); if (p) toast(uiText("Dışa aktarıldı")); });
   $('#importBtn').addEventListener('click', async () => { const s = await window.api.importData(); if (s) { state.store = s; renderAll(); toast(uiText("İçe aktarıldı")); } });

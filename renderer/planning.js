@@ -804,6 +804,71 @@ async function openMustBuy() {
   draw();
 }
 
+// ---------- MustCraft ----------
+// Every craft that makes a profit when sold (after tax), most profitable first. Same figures as the profit
+// ranking: cheapest way to get the materials, failures included for gear. A star marks a profit of at least
+// 20% of the cost. Spiky sale prices and possible RMT listings are left out, like the suggestions.
+const MUST_CRAFT_MARGIN = 0.2;
+function mustCraftRows() {
+  const byItem = new Map();
+  for (const r of computeProfitRows()) {
+    const useBest = r.profitBest != null && (r.profit == null || r.profitBest > r.profit);
+    const profit = useBest ? r.profitBest : r.profit, cost = useBest ? r.unitBest : r.unitBuy;
+    if (profit == null || profit <= 0 || r.sell == null || sellSpike(r) || r.rmt) continue;
+    const row = { id: String(r.id), r, profit, cost, margin: cost > 0 ? profit / cost : null };
+    if (!byItem.has(row.id) || byItem.get(row.id).profit < profit) byItem.set(row.id, row);
+  }
+  return [...byItem.values()].sort((a, b) => b.profit - a.profit);
+}
+async function openMustCraft() {
+  const status = h('p', { class: 'muted small', text: uiText("Hesaplanıyor…") });
+  const search = h('input', { type: 'search', placeholder: uiText("Item ara") });
+  const starOnly = h('input', { type: 'checkbox' });
+  const gearBox = h('input', { type: 'checkbox' });
+  gearBox.checked = localStorage.getItem('mustCraftGear') === '1';
+  const tbody = h('tbody');
+  const table = h('table', { class: 'shop-table must-buy-table must-craft-table' },
+    h('thead', {}, h('tr', {}, ['', uiText("Item"), uiText("Satış yeri"), uiText("Maliyet"), uiText("Vergi sonrası"), uiText("Kâr"), '%', ''].map(t => h('th', { text: t })))), tbody);
+  modal('⭐ MustCraft', h('div', { class: 'must-buy' },
+    h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") })),
+      h('label', { class: 'row', title: uiText("Silah, zırh, guard ve aksesuarları listede göster") }, gearBox, h('span', { text: uiText("Ekipmanı göster") }))),
+    status, h('div', { class: 'must-buy-wrap' }, table)), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+  $('#modalRoot .modal').classList.add('wide');
+  try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
+  catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
+  if (!tbody.isConnected) return;
+  const every = mustCraftRows();
+  let all = every;
+  const applyGear = () => { all = gearBox.checked ? every : every.filter(r => !equipmentGroup(item(r.id))); };
+  applyGear();
+  let limit = 200;
+  const starred = r => r.margin != null && r.margin >= MUST_CRAFT_MARGIN;
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const found = all.filter(r => (!starOnly.checked || starred(r)) && (!q || marketName(r.id).toLowerCase().includes(q)));
+    const saved = savedMarket();
+    status.textContent = fill("{count} kârlı craft · {stars} tanesi maliyetinin %20 veya daha fazlası kadar kâr ediyor · fiyatlar {time}", {
+      count: all.length.toLocaleString(uiText("tr-TR")), stars: all.filter(starred).length.toLocaleString(uiText("tr-TR")),
+      time: saved ? new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : '–' });
+    const rows = found.slice(0, limit).map(r => h('tr', { class: starred(r) ? 'starred' : '' },
+      h('td', { class: 'must-star', text: starred(r) ? '★' : '' }),
+      h('td', {}, h('button', { class: 'recipeLink cell-item', title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id: r.id, it: item(r.id) }) }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
+      h('td', { text: r.r.sellWhere === 'world' ? 'World' : 'Local' }),
+      h('td', { class: 'num', text: fmt(Math.round(r.cost)) }),
+      h('td', { class: 'num', text: fmt(Math.round(r.r.net)) }),
+      h('td', { class: 'num pos', text: '+' + fmt(Math.round(r.profit)) }),
+      h('td', { class: 'num pos', text: r.margin != null ? uiPercent((r.margin * 100).toFixed(0)) : '' }),
+      h('td', {}, h('button', { class: 'btn small', text: uiText("Ağaç"), title: uiText("Craft ağacını aç"), onclick: () => { closeModal(); openItem(r.id); } }))));
+    if (!rows.length) rows.push(h('tr', {}, h('td', { colspan: 8, class: 'muted', text: all.length ? uiText("Eşleşen ürün yok.") : uiText("Şu an kârlı bir craft yok. Önce Refresh'e bas.") })));
+    if (found.length > limit) rows.push(h('tr', {}, h('td', { colspan: 8 }, h('button', { class: 'btn small', text: fill("+{n} item daha göster", { n: found.length - limit }), onclick: () => { limit += 300; draw(); } }))));
+    tbody.replaceChildren(...rows);
+  };
+  search.addEventListener('input', () => { limit = 200; draw(); });
+  starOnly.addEventListener('change', () => { limit = 200; draw(); });
+  gearBox.addEventListener('change', () => { localStorage.setItem('mustCraftGear', gearBox.checked ? '1' : '0'); applyGear(); limit = 200; draw(); });
+  draw();
+}
+
 // ---------- Main Stats guide ----------
 // What each stat on the in-game Main Stats screen gives. Every point adds 0.1% to each effect (about 1% per 10 points).
 // Sources: aion2data.com/stats (game version 2026.11.11) and lum.gg/aion-2/guides/stats-explained.

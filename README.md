@@ -14,7 +14,9 @@
 - **Morph:** Odyle'dan ve büyük malzemeden küçüğe bütün Substance Morph yolları (Questlog item veritabanından) maliyet hesabına girer. "Fresh Targena al ve Morph yap" gibi öneriler ağaçta ve detay panelinde görünür. Çıktı adetleri de hesaba katılır (1 Ruby → 3 Ruby Powder gibi).
 - **Al-Sat Fırsatları:** Local'den alıp World'de satınca vergi sonrası kâr. Bir iteme basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır.
 - **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
-- **Kâr Sıralaması ve Öner bana:** Craft edip satınca en çok kazandıran itemler. Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
+- **MustCraft:** Craft edip satınca kâr eden bütün itemler, en kârlıdan (vergi sonrası, ekipmanda yanma dahil). Maliyetinin %20'si veya daha fazlası kadar kâr edenler yıldızlı. Ekipman bir kutucukla gösterilir; iteme basınca 1 haftalık grafik, Ağaç düğmesiyle craft ağacı açılır. MustBuy ve MustCraft düğmelerinin kenarı parlar.
+- **Kâr Sıralaması:** Bütün craftların maliyet ve kâr tablosu.
+- **Otomatik öneriler:** Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
 - **Gathering:** Toplanan malzemelerin Local ve World fiyatları. Bir malzemeye basınca onu elde etmenin bütün yolları (doğrudan al, Odyle'dan ya da büyük malzemeden çevir) ucuzdan pahalıya sıralanır.
 - **Odyle önerileri:** Odyle türlerinin fiyatı, morph ile neler yapıldığı ve malzemeyi almak yerine Odyle ile yapmanın kazancı.
 - **Seçtiklerim:** Kartlardaki yıldızla takibe alınan itemler; fiyat ucuzlayınca uyarı gelir. İstersen oyun açıkken ekranın sağ altında küçük bir kartta görünür (oyun Pencereli ya da Kenarlıksız pencere modunda olmalı; uygulama oyuna dokunmaz).
@@ -35,9 +37,9 @@
 | :---: | :---: |
 | [![Al-Sat Fırsatları](tools/docs/trades.png)](tools/docs/trades.png) | [![1 haftalık grafik](tools/docs/trade-chart.png)](tools/docs/trade-chart.png) |
 
-| MustBuy | Kâr Sıralaması |
+| MustBuy | MustCraft |
 | :---: | :---: |
-| [![MustBuy](tools/docs/mustbuy.png)](tools/docs/mustbuy.png) | [![Kâr Sıralaması](tools/docs/profit.png)](tools/docs/profit.png) |
+| [![MustBuy](tools/docs/mustbuy.png)](tools/docs/mustbuy.png) | [![MustCraft](tools/docs/mustcraft.png)](tools/docs/mustcraft.png) |
 
 | Gathering | En ucuz elde etme yolu |
 | :---: | :---: |
@@ -84,6 +86,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.9:** Öner bana yerine MustCraft; MustBuy ve MustCraft düğmeleri parlıyor.
 - **0.13.8:** MustBuy, Odyle ile yapılabilen malzemeleri göstermez.
 - **0.13.7:** MustBuy'da "Ekipmanı göster" kutucuğu.
 - **0.13.6:** GearCraft ve ItemCraft düğmeleri; sol panel kaldırıldı, Craft hedefi üst çubukta.
