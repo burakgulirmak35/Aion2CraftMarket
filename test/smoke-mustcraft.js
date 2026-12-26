@@ -54,6 +54,13 @@ app.on('browser-window-created',(_,win)=>{
       await js("document.querySelector('.trade-history').close();document.querySelector('.must-craft-grid .must-tree').click();1");
       await sleep(300);
       assert.equal(await js("!!document.querySelector('#modalRoot .must-buy')"),false,'tree button closes the list');
+      // the chart popup of a craftable item has a How to craft button that opens its tree
+      await js("showTradeHistory({id:'110120021',it:item('110120021')});1");
+      assert.equal(await js("!!document.querySelector('.trade-history[open] .how-craft')"),true,'how to craft button');
+      await js("document.querySelector('.trade-history .how-craft').click();1");
+      assert.equal(await js("!document.querySelector('.trade-history') && state.rootId==='110120021'"),true,'opens the craft tree');
+      await js("showTradeHistory({id:'610670042',it:item('610670042')});1");
+      assert.equal(await js("!!document.querySelector('.trade-history[open] .how-craft')"),false,'not for items without a recipe');
       app.exit(0);
     }catch(error){console.error(error);app.exit(1)}
   });

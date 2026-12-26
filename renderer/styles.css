@@ -546,6 +546,8 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .must-notes { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .must-notes .warn { color: #ffcf6a; }
 .must-trade-grid { max-height: 58vh; }
+.trade-history .history-head .how-craft { margin-left: auto; }
+.trade-history .history-head .how-craft + .btn { margin-left: 8px; }
 .must-buy > .row { gap: 12px; }
 .must-buy > .row input[type=search] { flex: 1; }
 .must-buy-wrap { max-height: 62vh; overflow-y: auto; }

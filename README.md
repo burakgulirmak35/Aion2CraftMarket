@@ -12,7 +12,7 @@
 - **GearCraft ve ItemCraft:** Üst çubuktaki iki düğme. GearCraft silah, zırh, guard ve aksesuar craftlarını, ItemCraft malzeme, iksir, yemek ve diğer craftları açar. Kategoriler ikonlarıyla gelir, kategoriye basınca itemler listelenir; istersen adını yazıp doğrudan seçersin.
 - **Yanma hesabı:** Ekipman craftları yanabilir ve yanınca bütün malzemeler gider. Varsayılan %20 başarı (4 kez yanar, 5. denemede tutar), yani maliyet 5 denemenin toplamıdır. Oran Ayarlar'dan değişir. Malzeme ve tüketim craftlarında yanma hesaplanmaz.
 - **Morph:** Odyle'dan ve büyük malzemeden küçüğe bütün Substance Morph yolları (Questlog item veritabanından) maliyet hesabına girer. "Fresh Targena al ve Morph yap" gibi öneriler ağaçta ve detay panelinde görünür. Çıktı adetleri de hesaba katılır (1 Ruby → 3 Ruby Powder gibi).
-- **MustTrade:** Local'den alıp World'de satınca vergi sonrası kâr eden itemler, büyük ikonlu kartlarda. Getirisi %20 veya daha fazla olanlar yıldızlı; kategori, sıralama, adet ve arama var. World'de o an ilanı olmayanlar son 7 günün fiyatıyla işaretli gelir. Karta basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır.
+- **MustTrade:** Local'den alıp World'de satınca vergi sonrası kâr eden itemler, büyük ikonlu kartlarda. Getirisi %20 veya daha fazla olanlar yıldızlı; kategori, sıralama, adet ve arama var. World'de o an ilanı olmayanlar son 7 günün fiyatıyla işaretli gelir. Karta basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır; craft edilebilen itemlerde oradaki "🌳 Nasıl craftlanır" düğmesi craft ağacını açar.
 - **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya, büyük ikonlu kartlarda. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
 - **MustCraft:** Craft edip satınca kâr eden bütün itemler, en kârlıdan (vergi sonrası, ekipmanda yanma dahil). Maliyetinin %20'si veya daha fazlası kadar kâr edenler yıldızlı. Ekipman bir kutucukla gösterilir; iteme basınca 1 haftalık grafik, Ağaç düğmesiyle craft ağacı açılır.
 - **Kâr Sıralaması:** Bütün craftların maliyet ve kâr tablosu.
@@ -87,6 +87,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.14:** Fiyat grafiği penceresinde craft edilebilen itemler için "🌳 Nasıl craftlanır" düğmesi.
 - **0.13.13:** Al-Sat Fırsatları artık MustTrade kartları; maskot daha sık ve Windows animasyon ayarından bağımsız oynuyor; kısayollar ay ikonunu ayrı dosyadan alıyor.
 - **0.13.12:** Üst çubukta ay maskotu: ara sıra göz kırpar, yan bakar, kaş kaldırır, boşta uyuklar.
 - **0.13.11:** MustBuy ve MustCraft büyük ikonlu kartlar; öneri kartları küçültülebiliyor.

@@ -536,6 +536,7 @@ const englishLabels = {
   "Silah, zırh, guard ve aksesuarları listede göster": "Show weapons, armor, guards and accessories in the list",
   "Ekipmanı göster": "Show equipment",
   "Küçült": "Minimize",
+  "🌳 Nasıl craftlanır": "🌳 How to craft",
   "Local'den alıp World'de satınca kâr eden itemler": "Items that make a profit when bought on Local and sold on World",
   "Local alış": "Local buy",
   "World satış ~": "World sell ~",

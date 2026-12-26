@@ -1693,6 +1693,8 @@ function showTradeHistory(r) {
   dialog.append(
     h('div',{class:'history-head'},iconEl(r.it,'sm'),
       h('strong',{id:'history-title',text:r.it.name}),
+      // craftable items: open the craft tree (how to craft it) from here
+      recipesOf(r.id).some(x=>x.type!=='npc'&&(x.ingredients||[]).length)?h('button',{class:'btn primary how-craft',text:uiText("🌳 Nasıl craftlanır"),title:uiText("Craft ağacını aç"),onclick:()=>{dialog.close();closeModal();openItem(String(r.id));}}):null,
       h('button',{class:'btn',text:uiText("Kapat"),onclick:()=>dialog.close()})),
     h('p',{text:uiText("Son 24 saat · Birim fiyat (Kina)")}),
     h('table',{},h('thead',{},h('tr',{},['Pazar','En düşük','En yüksek'].map(label=>h('th',{text:uiText(label)})))),body),
