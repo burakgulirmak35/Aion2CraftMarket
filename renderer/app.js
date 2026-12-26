@@ -1728,11 +1728,11 @@ async function openTrades(initialQuery=''){
   profitable.checked=true;
   const qty=h('input',{type:'number',value:1,min:1,max:99999,step:1,oninput:draw});
   const sort=h('select',{onchange:draw},h('option',{value:'profit',text:uiText("En yüksek net kâr")}),h('option',{value:'percent',text:uiText("En yüksek getiri (%)")}));
-  const results=h('div',{class:'trade-results'});
+  const results=h('div',{class:'trade-results suggest-grid must-grid must-trade-grid'});
   const pages=h('div',{class:'trade-pages'});
   let page=0;
   let rows=[],ready=false;
-  modal(uiText("Al-Sat Fırsatları · ")+(server?.serverName||serverKey())+' → World',
+  modal('⭐ MustTrade · '+(server?.serverName||serverKey())+' → World',
     h('div',{class:'trades'},
       h('div',{class:'trade-tools'},search,category,sort,h('label',{},profitable,uiText(" Yalnızca kârlılar")),h('label',{},uiText("Adet "),qty),h('button',{class:'btn',text:uiText("Kapat"),onclick:closeModal})),
       status,results,pages,
@@ -1760,11 +1760,14 @@ async function openTrades(initialQuery=''){
     if(it.tradable===false && !market)continue;
     const group=isMaterial(it)?uiText("Üretim Malzemeleri"):groups[it.cat1]||uiText("Diğer");
     const local=manualPrice(id)??market?.price,world=manualWorldPrice(id)??market?.worldPrice;
-    rows.push({it,id,market,group,local,world});
+    const past=world==null&&local>0?pastWorld.get(serverKey()+':'+id):null;
+    rows.push({it,id,market,group,local,world:world??past?.value??null,past});
   }
   const stamp=snapshot?uiText("Son indirme ")+new Date(snapshot.at).toLocaleString(uiText("tr-TR")):uiText("Elle girilen fiyatlar");
   ready=true;
   draw();
+  // Items with a Local price but no World listing: load the 7 day World price, then redraw.
+  loadPastWorld().then(()=>{ if(!results.isConnected)return; for(const r of rows){ if(r.world==null&&r.local>0){ const p=pastWorld.get(serverKey()+':'+r.id); if(p){r.past=p;r.world=p.value;} } } draw(true); }).catch(()=>{});
 
   function draw(keepPage){
     if(!ready)return;
@@ -1788,26 +1791,24 @@ async function openTrades(initialQuery=''){
       return;
     }
     const money=v=>v==null?'—':v.toLocaleString(uiText("tr-TR"),{maximumFractionDigits:1});
-    const delta=v=>h('td',{class:v>0?'up':v<0?'down':'',text:(v>0?'+':'')+money(v)});
-    function quote(price,count,manual,time,rmt){
-      return h('td',{title:!manual&&time?new Date(time).toLocaleString(uiText("tr-TR")):''},money(price),
-        h('small',{class:!manual&&count<=2?'thin':'',text:manual?uiText("Elle"):count==null?'':count+uiText(" ilan")}),rmtChip(rmt));
-    }
     const engine=CostEngine.createEngine({ recipes: engineRecipes(), priceOf });
-    function tradeRow(r){
-      const tr=h('tr',{onclick:()=>showTradeHistory(r)},
-        h('td',{},h('button',{class:'trade-item',title:uiText("Son 24 saat · Birim fiyat (Kina)")},
-          iconEl(r.it,'sm'),h('span',{},r.it.name,h('small',{text:r.group})))),
-        quote(r.local,r.market?.listings,manualPrice(r.id)!=null,r.market?.capturedAt,rmtRisk(r.id,r.market,'server',engine)),
-        h('td',{class:'range',title:rangeTitle(),text:rangeText(r.id)}),
-        quote(r.world,r.market?.worldListings,manualWorldPrice(r.id)!=null,r.market?.worldAt,rmtRisk(r.id,r.market,'world',engine)));
-      const localCell=delta(r.localProfit);
-      if(r.localExcluded)localCell.title=uiText("World daha ucuz olduğu için Local satış hesaba katılmadı.");
-      tr.append(h('td',{},r.cost==null?'—':priceFloor(r.cost,r.world,'')),localCell,delta(r.profit),
-        h('td',{class:r.profit>0?'up':'',text:r.percent==null?'—':uiPercent(money(r.percent))}),
-        h('td',{text:money(r.totalCost)}),delta(r.totalProfit),
-        h('td',{text:r.tax==null?'—':'−'+money(r.tax)}),h('td',{text:money(r.net)}));
-      return tr;
+    const listing=(price,count)=>money(price)+(count==null?'':' · '+count+uiText(" ilan"));
+    // MustTrade cards: a star marks a return of 20% or more.
+    function tradeCard(r){
+
+      const figures=[[uiText("Local alış"),listing(r.local,r.market?.listings)],
+        [r.past?uiText("World satış ~"):uiText("World satış"),r.past?money(r.world):listing(r.world,r.market?.worldListings)],
+        [uiText("Min. satış / adet"),r.cost==null?'—':'World '+fmt(CostEngine.minimumPrices(r.cost)?.world??0)]];
+      if(n>1)figures.push([uiText("World kâr × ")+fmt(n),money(r.totalProfit)]);
+      const rmt=rmtRisk(r.id,r.market,'server',engine)||rmtRisk(r.id,r.market,'world',engine);
+      const star=r.profit>0&&r.percent>=20&&!rmt;
+      const card=mustCard(r.id,star,r.group,
+        h('div',{class:'must-big-row'},h('span',{class:'sug-profit must-big '+(r.profit>0?'pos':r.profit<0?'neg':''),text:r.profit==null?'—':(r.profit>0?'+':'')+money(r.profit)}),
+          h('span',{class:'sug-pct',text:r.percent==null?'':uiPercent(money(r.percent))})),
+        figures,
+        (r.past||rmt)?h('div',{class:'must-notes'},r.past?h('div',{class:'small warn',text:'⚠ '+fill("World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).",{hours:r.past.hours})}):null,rmtChip(rmt)):null);
+      card.dataset.trade=r.id;
+      return card;
     }
     const pageCount=Math.ceil(visible.length/100);
     page=Math.min(page,pageCount-1);
@@ -1816,9 +1817,6 @@ async function openTrades(initialQuery=''){
       h('span',{text:(page+1)+' / '+pageCount+' · '+visible.length+uiText(" sonuç")}),
       h('button',{class:'btn small',text:uiText("Sonraki ›"),disabled:page===pageCount-1,onclick:()=>{page++;draw(true)}}));
     results.scrollTop=0;
-    const headers=[uiText("Ürün"),uiText("Local fiyat"),uiText("Son 24 saat (Local)"),uiText("World satış"),uiText("Min. satış / adet"),uiText("Local kâr / adet"),uiText("World kâr / adet"),uiText("Getiri"),uiText("Alış × ")+fmt(n),uiText("World kâr × ")+fmt(n),uiText("Vergi (%20)"),uiText("Net satış")];
-    results.replaceChildren(h('table',{},
-      h('thead',{},h('tr',{},headers.map(text=>h('th',{text})))),
-      h('tbody',{},visible.slice(page*100,page*100+100).map(tradeRow))));
+    results.replaceChildren(...visible.slice(page*100,page*100+100).map(tradeCard));
   }
 }

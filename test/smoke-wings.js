@@ -17,16 +17,16 @@ app.on('browser-window-created',(_,win)=>{
       await new Promise(r=>setTimeout(r,900));
       for(const q of ['602460008','Sealed Dead Ego Wings','Ürün #602460008','Item #602460008']){
         await js('openTrades('+JSON.stringify(q)+')');
-        const text=await js("document.querySelector('.trade-results tbody tr').innerText");
+        const text=await js("document.querySelector('.trade-results .must-card').innerText");
         assert.match(text,/Üretim Malzemeleri/);
         assert.match(text,/Sealed Dead Ego Wings/);
         assert.match(text,/148\.888/);
-        assert.equal(await js("document.querySelector('.trade-item img').src"),'https://aion2hub.com/api/icon/items/602460008');
+        assert.equal(await js("document.querySelector('.must-trade-grid .must-card img').src"),'https://aion2hub.com/api/icon/items/602460008');
       }
       for (const id of missingIcons) {
         await js("openTrades('" + id + "')");
-        assert.equal(await js("document.querySelector('.trade-item img').src"), 'https://aion2hub.com/api/icon/items/' + id);
-        assert.doesNotMatch(await js("document.querySelector('.trade-item').innerText"), /(?:Ürün|Item) #/);
+        assert.equal(await js("document.querySelector('.must-trade-grid .must-card img').src"), 'https://aion2hub.com/api/icon/items/' + id);
+        assert.doesNotMatch(await js("document.querySelector('.must-trade-grid .must-card').innerText"), /(?:Ürün|Item) #/);
       }
       const urls = await js("(() => { const img=iconEl({id:514310199,image:'https://example.invalid/item.png'}); const first=img.src; img.dispatchEvent(new Event('error')); return [first,img.src]; })()");
       assert.deepEqual(urls,['https://example.invalid/item.png','https://aion2hub.com/api/icon/items/514310199']);

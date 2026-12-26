@@ -523,7 +523,8 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
    which the compositor handles without repainting (cheap next to the game). */
 .btn.must-buy::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
   border: 1px solid #ffd76a; box-shadow: 0 0 12px 3px rgba(255, 200, 70, .75), inset 0 0 6px rgba(255, 215, 106, .35); opacity: .2; animation: must-glow 2.6s ease-in-out infinite; }
-.btn.must-craft::after { animation-delay: -1.3s; }
+.btn.must-craft::after { animation-delay: -0.9s; }
+.btn.must-trade::after { animation-delay: -1.8s; }
 @keyframes must-glow { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
 /* With Windows animations turned off the glow still fades, only slower and softer (it does not move). */
 @media (prefers-reduced-motion: reduce) { .btn.must-buy::after { animation-name: must-glow-soft; animation-duration: 4s; } }
@@ -542,6 +543,9 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 .must-card .must-tree { align-self: flex-start; margin-top: 8px; }
 .must-empty { grid-column: 1 / -1; padding: 20px; }
 .must-more { grid-column: 1 / -1; justify-self: center; }
+.must-notes { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.must-notes .warn { color: #ffcf6a; }
+.must-trade-grid { max-height: 58vh; }
 .must-buy > .row { gap: 12px; }
 .must-buy > .row input[type=search] { flex: 1; }
 .must-buy-wrap { max-height: 62vh; overflow-y: auto; }
@@ -623,8 +627,3 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 @keyframes m-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 @keyframes m-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-22%) rotate(-6deg); } 60% { transform: translateY(0) scale(1.06, .94); } }
 @keyframes m-z { 0%, 100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-8%); } }
-@media (prefers-reduced-motion: reduce) {
-  .mascot.m-asleep .m-z { animation: none; opacity: .8; }
-  .mascot.m-blink .m-eyes { animation-duration: .7s; }
-  .mascot.m-glance .m-pupils { animation-duration: 2.7s; }
-}

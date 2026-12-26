@@ -12,9 +12,9 @@
 - **GearCraft ve ItemCraft:** Üst çubuktaki iki düğme. GearCraft silah, zırh, guard ve aksesuar craftlarını, ItemCraft malzeme, iksir, yemek ve diğer craftları açar. Kategoriler ikonlarıyla gelir, kategoriye basınca itemler listelenir; istersen adını yazıp doğrudan seçersin.
 - **Yanma hesabı:** Ekipman craftları yanabilir ve yanınca bütün malzemeler gider. Varsayılan %20 başarı (4 kez yanar, 5. denemede tutar), yani maliyet 5 denemenin toplamıdır. Oran Ayarlar'dan değişir. Malzeme ve tüketim craftlarında yanma hesaplanmaz.
 - **Morph:** Odyle'dan ve büyük malzemeden küçüğe bütün Substance Morph yolları (Questlog item veritabanından) maliyet hesabına girer. "Fresh Targena al ve Morph yap" gibi öneriler ağaçta ve detay panelinde görünür. Çıktı adetleri de hesaba katılır (1 Ruby → 3 Ruby Powder gibi).
-- **Al-Sat Fırsatları:** Local'den alıp World'de satınca vergi sonrası kâr. Bir iteme basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır.
-- **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
-- **MustCraft:** Craft edip satınca kâr eden bütün itemler, en kârlıdan (vergi sonrası, ekipmanda yanma dahil). Maliyetinin %20'si veya daha fazlası kadar kâr edenler yıldızlı. Ekipman bir kutucukla gösterilir; iteme basınca 1 haftalık grafik, Ağaç düğmesiyle craft ağacı açılır. MustBuy ve MustCraft düğmelerinin kenarı parlar.
+- **MustTrade:** Local'den alıp World'de satınca vergi sonrası kâr eden itemler, büyük ikonlu kartlarda. Getirisi %20 veya daha fazla olanlar yıldızlı; kategori, sıralama, adet ve arama var. World'de o an ilanı olmayanlar son 7 günün fiyatıyla işaretli gelir. Karta basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır.
+- **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya, büyük ikonlu kartlarda. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
+- **MustCraft:** Craft edip satınca kâr eden bütün itemler, en kârlıdan (vergi sonrası, ekipmanda yanma dahil). Maliyetinin %20'si veya daha fazlası kadar kâr edenler yıldızlı. Ekipman bir kutucukla gösterilir; iteme basınca 1 haftalık grafik, Ağaç düğmesiyle craft ağacı açılır.
 - **Kâr Sıralaması:** Bütün craftların maliyet ve kâr tablosu.
 - **Otomatik öneriler:** Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar; – ile sağ altta küçük bir düğmeye küçülür. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
 - **Gathering:** Toplanan malzemelerin Local ve World fiyatları. Bir malzemeye basınca onu elde etmenin bütün yolları (doğrudan al, Odyle'dan ya da büyük malzemeden çevir) ucuzdan pahalıya sıralanır.
@@ -23,7 +23,7 @@
 - **Statlar:** Main Stats ekranındaki 6 ana statın ve 10 tanrı statının ne verdiği.
 - **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
-- **Ay maskotu:** Üst çubuktaki ay ara sıra göz kırpar, yan bakar, kaş kaldırır ya da iç çeker; boşta kalınca uyuklar, tıklayınca döner. Ayarlar'dan kapatılabilir.
+- **Ay maskotu:** Uygulamanın ikonu olan ay sol üstte yaşar: açılıştan birkaç saniye sonra ve sonra 10–20 saniyede bir göz kırpar, yan bakar, kaş kaldırır, başını eğer ya da iç çeker. Boşta kalınca uyuklar, tıklayınca döner, fiyatlar yenilenince zıplar. Ayarlar'dan kapatılabilir. MustBuy, MustCraft ve MustTrade düğmelerinin kenarı parlar.
 - Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur. Local fiyatlar elle girilebilir, World fiyatları her zaman Questlog'dan gelir.
 
 | GearCraft | Guard listesi |
@@ -34,9 +34,9 @@
 | :---: | :---: |
 | [![ItemCraft kategorileri](tools/docs/itemcraft.png)](tools/docs/itemcraft.png) | [![Targena morph yolları ve seçtiklerim](tools/docs/watch.png)](tools/docs/watch.png) |
 
-| Al-Sat Fırsatları | 1 haftalık grafik |
+| MustTrade | 1 haftalık grafik |
 | :---: | :---: |
-| [![Al-Sat Fırsatları](tools/docs/trades.png)](tools/docs/trades.png) | [![1 haftalık grafik](tools/docs/trade-chart.png)](tools/docs/trade-chart.png) |
+| [![MustTrade](tools/docs/trades.png)](tools/docs/trades.png) | [![1 haftalık grafik](tools/docs/trade-chart.png)](tools/docs/trade-chart.png) |
 
 | MustBuy | MustCraft |
 | :---: | :---: |
@@ -87,6 +87,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.13:** Al-Sat Fırsatları artık MustTrade kartları; maskot daha sık ve Windows animasyon ayarından bağımsız oynuyor; kısayollar ay ikonunu ayrı dosyadan alıyor.
 - **0.13.12:** Üst çubukta ay maskotu: ara sıra göz kırpar, yan bakar, kaş kaldırır, boşta uyuklar.
 - **0.13.11:** MustBuy ve MustCraft büyük ikonlu kartlar; öneri kartları küçültülebiliyor.
 - **0.13.10:** Yeni ay ikonu; World fiyatları sadece Questlog'dan (elle giriş kaldırıldı).

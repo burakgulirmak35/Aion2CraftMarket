@@ -56,9 +56,13 @@ Section
  !include "payload.nsh"
  SetOutPath "$INSTDIR"
  WriteUninstaller "$INSTDIR\Kaldir.exe"
+ ; separate icon file for the shortcuts, so Windows drops an old cached icon
+ File "/oname=app.ico" "..\build\icon.ico"
  StrCmp "$INSTDIR" "${DEST}" 0 done
- CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${APP}.exe"
- CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe"
+ CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${APP}.exe" "" "$INSTDIR\app.ico" 0
+ CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${APP}.exe" "" "$INSTDIR\app.ico" 0
+ ; refresh the shell icon cache so the shortcuts show the current icon
+ ExecWait '"$WINDIR\Sysnative\ie4uinit.exe" -show'
  WriteRegStr HKCU "${KEY}" "DisplayName" "${APP}"
  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
  WriteRegStr HKCU "${KEY}" "Publisher" "Burak"
@@ -79,6 +83,7 @@ Section "Uninstall"
  files:
  !include "remove.nsh"
  Delete "$INSTDIR\Kaldir.exe"
+ Delete "$INSTDIR\app.ico"
  RMDir "$INSTDIR\locales"
  RMDir "$INSTDIR\resources"
  RMDir "$INSTDIR"

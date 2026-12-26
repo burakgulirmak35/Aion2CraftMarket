@@ -18,13 +18,13 @@ app.on('browser-window-created',(_,win)=>{
       await sleep(1000);
       assert.equal(await js("!!document.querySelector('.brand .mascot svg') && !document.querySelector('.brand-mark')"),true,'mascot in the brand');
       assert.equal(await js("document.querySelector('.mascot').hidden"),false,'on by default');
-      // a click plays one move (spin, or a raised brow with animations off) and it ends by itself
+      // a click spins it (also with Windows animations off) and the move ends by itself
       await js("document.querySelector('.mascot').click();1");
       const cls=await js("document.querySelector('.mascot').className");console.log('click:',cls);
-      assert.match(cls,/m-(spin|brow)/);
-      const anim=await js("getComputedStyle(document.querySelector(matchMedia('(prefers-reduced-motion: reduce)').matches?'.mascot .m-brow':'.mascot .m-body')).animationName");
-      assert.match(anim,/^m-(spin|brow)$/);
-      await sleep(2800);
+      assert.match(cls,/m-spin/);
+      const anim=await js("getComputedStyle(document.querySelector('.mascot .m-body')).animationName");
+      assert.equal(anim,'m-spin','spins even with Windows animations off');
+      await sleep(1500);
       assert.doesNotMatch(await js("document.querySelector('.mascot').className"),/m-(spin|brow)/,'move ends');
       // asleep shows closed eyes, input wakes it
       await js("document.querySelector('.mascot').classList.add('m-asleep');1");

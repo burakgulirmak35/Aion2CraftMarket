@@ -2,7 +2,7 @@
    Now and then it does one short thing: blink, side-eye, raise an eyebrow, a skeptical tilt or a sigh.
    It dozes off after a few idle minutes and wakes up on input, spins when clicked, and hops after a refresh.
    Light on purpose (the app runs next to the game): one CSS animation at a time, nothing while the window
-   is hidden. With Windows animations turned off it only blinks and glances, slower. Settings can turn it off. */
+   is hidden. It plays the same moves whatever the Windows animation setting is; the app setting turns it off. */
 const MASCOT_SVG = `<svg viewBox="0 0 512 512" aria-hidden="true">
   <defs>
     <radialGradient id="mascotBody" cx="0.3" cy="0.4" r="0.8"><stop offset="0" stop-color="#FFEB7A"/><stop offset="0.5" stop-color="#FFC62A"/><stop offset="1" stop-color="#F0960C"/></radialGradient>
@@ -32,31 +32,29 @@ const MASCOT_SVG = `<svg viewBox="0 0 512 512" aria-hidden="true">
 </svg>`;
 
 const Mascot = (() => {
-  let el = null, timer = null, idleTimer = null, asleep = false, busy = false;
+  let el = null, timer = null, idleTimer = null, asleep = false, busy = false, first = true;
   const IDLE_MS = 3 * 60 * 1000;
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const enabled = () => state.store?.settings?.mascot !== false;
   const MOVES = { blink: 450, glance: 1800, brow: 1600, tilt: 1700, sigh: 1800 };
-  const GENTLE = ['blink', 'blink', 'glance'];
   const ALL = ['blink', 'blink', 'glance', 'glance', 'brow', 'tilt', 'sigh'];
 
   function play(name, ms) {
     if (!el || busy || asleep) return;
     busy = true;
     el.classList.add('m-' + name);
-    setTimeout(() => { el?.classList.remove('m-' + name); busy = false; }, ms * (reduced() ? 1.5 : 1));
+    setTimeout(() => { el?.classList.remove('m-' + name); busy = false; }, ms);
   }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       apply();
       if (enabled() && !document.hidden) {
-        const pool = reduced() ? GENTLE : ALL;
-        const name = pool[Math.floor(Math.random() * pool.length)];
+        const name = ALL[Math.floor(Math.random() * ALL.length)];
         play(name, MOVES[name]);
       }
       schedule();
-    }, (reduced() ? 25 : 14) * 1000 + Math.random() * 16000);
+    }, first ? 4000 : 9000 + Math.random() * 9000);
+    first = false;
   }
   function sleep() { if (!el || asleep) return; asleep = true; el.classList.add('m-asleep'); }
   function wake() {
@@ -74,7 +72,7 @@ const Mascot = (() => {
     el.type = 'button';
     el.title = uiText("Ay");
     el.innerHTML = MASCOT_SVG;
-    el.addEventListener('click', () => { if (asleep) return wake(); busy = false; play(reduced() ? 'brow' : 'spin', reduced() ? MOVES.brow : 900); });
+    el.addEventListener('click', () => { if (asleep) return wake(); busy = false; play('spin', 900); });
     mark.replaceWith(el);
     for (const ev of ['mousemove', 'keydown', 'mousedown', 'wheel']) document.addEventListener(ev, wake, { passive: true });
     wake();
@@ -83,7 +81,7 @@ const Mascot = (() => {
   }
   function apply() { if (el) el.hidden = !enabled(); }
   // A small hop when fresh prices arrive (skipped while asleep or with animations off).
-  function cheer() { if (enabled() && !reduced() && !document.hidden) play('hop', 700); }
+  function cheer() { if (enabled() && !document.hidden) play('hop', 700); }
   return { mount, apply, cheer, play };
 })();
 Mascot.mount();

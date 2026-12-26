@@ -16,7 +16,7 @@ app.on('browser-window-created',(_,win)=>{
       await new Promise(r=>setTimeout(r,1000));
       await js("openTrades('110130002')");
       assert.equal(await js("document.querySelectorAll('.trade-results .paid').length"),0);
-      await js("document.querySelector('.trade-item').click()");
+      await js("document.querySelector('.must-trade-grid .must-card').click()");
       for(let i=0;i<80;i++){
         if(await js("document.querySelectorAll('.trade-history tbody td').length===4"))break;
         await new Promise(r=>setTimeout(r,250));
@@ -30,7 +30,7 @@ app.on('browser-window-created',(_,win)=>{
       assert.equal(await js("document.querySelector('.trade-history .trade-chart .range-buttons .on').textContent"),'7g');
       assert.equal(await js("!!document.querySelector('.trade-history .trade-chart .chart-svg')"),true,'7 day chart');
       await js("document.querySelector('.trade-history button').click()");
-      assert.equal(await js("!!document.querySelector('.trade-item') && !document.querySelector('.trade-history[open]')"),true);
+      assert.equal(await js("!!document.querySelector('.must-trade-grid .must-card') && !document.querySelector('.trade-history[open]')"),true);
       app.exit(0);
     }catch(error){console.error(error);app.exit(1)}
   });
