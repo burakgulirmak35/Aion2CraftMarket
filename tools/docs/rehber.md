@@ -3,38 +3,37 @@
 Aion 2 için craft ağacı ve market fiyat takip uygulaması (Windows, Electron).
 
 ## Kurulum
-1. `Aion2CraftMarket-win64.zip` dosyasını bir klasöre çıkar.
-2. `Aion2 Craft Market-win32-x64\Aion2 Craft Market.exe` dosyasını çalıştır.
+1. [Son sürüm sayfasından](https://github.com/burakgulirmak35/Aion2CraftMarket/releases/latest) `Aion2CraftMarket-Setup-…-x64.exe` dosyasını indir ve çalıştır.
    İmzasız olduğu için Windows SmartScreen uyarı verebilir: "Ek bilgi" > "Yine de çalıştır".
+2. Sonraki sürümler uygulama açılırken otomatik kurulur.
 
 ## Kullanım
-- **Arama (sol üst):** Resmi Aion 2 item sözlüğünde arar. Adlar ve ikonlar buradan gelir.
-- **Item'a tıkla:** Item kök olarak açılır. Yanından her yapım yöntemine bir ok çıkar.
-  Her yöntemden de malzemelerine oklar gider ve okun üzerinde adet yazar (×2 gibi).
-- **Malzemedeki "+" düğmesi:** O malzemenin kendi yapım yöntemlerini açar. Ağaç istediğin kadar derinleşir.
-- **Kartların altı:** Seçili server'daki en ucuz market fiyatı, üretim maliyeti ve "En ucuz yol" (satın al / üret) görünür.
-  En ucuz yöntem yeşil okla işaretlenir.
-- **Çift tıklama:** Bir malzemeyi kök yapar.
-- **Sağ panel:** Elle fiyat girme, yapım yöntemi ekleme ve düzenleme, elde etme yolları (drop, NPC, toplama, görev, sandık).
-- **Bölge / Server:** Üst çubuktan seçilir. Elle girilen fiyatlar her server için ayrı tutulur.
+- **GearCraft / ItemCraft (üst çubuk):** Kategoriyi, sonra itemi seç ya da adını yazıp ara. Seçtiğin item kök olarak açılır.
+  GearCraft ekipmanları (yanma dahil), ItemCraft diğer craftları açar.
+- **Ağaç:** Itemin yanından her yapım yöntemine bir ok çıkar, yöntemden de malzemelerine oklar gider (okun üzerinde adet yazar).
+  Malzemedeki "+" düğmesi o malzemenin kendi yöntemlerini açar. Çift tıklama bir malzemeyi kök yapar.
+- **Kartların altı:** Seçili server'daki Local ve World fiyatı, üretim maliyeti ve "En ucuz yol" (satın al / üret / Morph).
+  Ekipmanlarda "%20 başarı ile · 5 deneme" satırı yanmanın maliyete dahil olduğunu gösterir.
+- **Yıldız:** Kartın sağ üstündeki yıldız itemi "Seçtiklerim"e ekler.
+- **Sağ panel:** Fiyat geçmişi grafiği, elle fiyat girme, yapım yöntemi ekleme ve düzenleme, elde etme yolları.
+- **Bölge / Server:** Üst çubuktan seçilir. Refresh fiyatları Questlog'dan yeniler. Elle girilen fiyatlar her server için ayrı tutulur.
+- **Ayarlar (⚙):** Arayüz ve item dili, fiyat önbelleği, otomatik yenileme, ekipman craft başarı oranı.
 - **İçe/Dışa aktar:** Tarifleri ve elde etme yollarını JSON olarak paylaşabilirsin.
 
 ## Veri kaynakları
 - Item adı, ikon, grade, kategori: NCSoft resmi sözlüğü (`api-goats.plaync.com`, ikonlar `assets.playnccdn.com`).
-- Fiyatları yenile seçili Server ve ilgili World ilanlarını birlikte Questlog üzerinden günceller. Elle girilen tutarlar önceliklidir.
-
-
-- Tarifler: Resmi bir tarif API'si yok. v0.2 ile Global client'taki 705 tarifli item ve 1.097 item'ın elde etme yolları
-  aion2hub.com sayfalarından derlenip uygulamaya gömüldü (`data/seed.json`). Kendi eklediğin tarifler korunur.
-  Veriler: `%APPDATA%\aion2-craft-market\aion2-data.json`.
-- Bütün itemler: Uygulama ilk açılışta resmi sözlükten ~12.700 item'ı (ad, ikon, grade) indirir. Ayarlar'dan yeniden indirilebilir.
+  Sözlükte olmayan itemler için Questlog item veritabanı.
+- Fiyatlar: Local ve World ilanları Questlog'dan. Elle girilen tutarlar önceliklidir.
+- Tarifler: Resmi bir tarif API'si yok. Tarifler ve elde etme yolları aion2hub.com sayfalarından derlenip uygulamaya gömüldü
+  (`data/seed.json`). Morph yolları Questlog'dan (`data/morph.json`). Kendi eklediğin tarifler korunur.
+- Veriler: `%APPDATA%\Aion2 Craft Market\aion2-data.json`.
 - Varsayılan server: EU Bakarma (Elyos).
 
 ## Geliştirme
 ```
 npm install
 npm start        # geliştirme modunda çalıştır
-npm test         # maliyet motoru testleri
+npm test         # birim testleri (smoke testleri: test/smoke-*.js, Electron ile)
 npm run pack:win # Windows paketi
 ```
 

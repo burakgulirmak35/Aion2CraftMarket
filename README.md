@@ -1,100 +1,97 @@
 # Aion2 Craft Market
 
-**Craft ağacı · Pazar fiyatları · Kâr hesabı**　 [Kurulum ve kullanım](tools/docs/rehber.md)
+**Craft ağacı · Pazar fiyatları · Kâr hesabı** · Aion 2 için Windows uygulaması
 
-[![Superior Life Potion üretim ağacı ve fiyat karşılaştırması](tools/docs/craft.png)](tools/docs/craft.png)
+**[⬇ Son sürümü indir](https://github.com/burakgulirmak35/Aion2CraftMarket/releases/latest)** · Sayfadaki `Aion2CraftMarket-Setup-…-x64.exe` dosyasını indirip kur. Sonraki güncellemeler otomatik gelir. Windows "bilinmeyen uygulama" uyarısı verirse "Ek bilgi" > "Yine de çalıştır".
 
-| Kategoriler | Arama |
+[![Splendent True Dragon Lord Guard craft ağacı, yanma dahil maliyet](tools/docs/craft.png)](tools/docs/craft.png)
+
+## Neler yapar?
+
+- **Craft ağacı:** Bir item seçince yapım yöntemleri ve malzemeleri oklarla açılır. Her kartta Server ve World fiyatı, üretim maliyeti ve en ucuz yol (satın al, üret ya da Morph) görünür. "En iyi yolu göster" sadece en ucuz yolu, "Bütün yolu göster" bütün yöntemleri gösterir. Ctrl + tekerlek ile yakınlaştırılır.
+- **GearCraft ve ItemCraft:** Üst çubuktaki iki düğme. GearCraft silah, zırh, guard ve aksesuar craftlarını, ItemCraft malzeme, iksir, yemek ve diğer craftları açar. Kategoriler ikonlarıyla gelir, kategoriye basınca itemler listelenir; istersen adını yazıp doğrudan seçersin.
+- **Yanma hesabı:** Ekipman craftları yanabilir ve yanınca bütün malzemeler gider. Varsayılan %20 başarı (4 kez yanar, 5. denemede tutar), yani maliyet 5 denemenin toplamıdır. Oran Ayarlar'dan değişir. Malzeme ve tüketim craftlarında yanma hesaplanmaz.
+- **Morph:** Odyle'dan ve büyük malzemeden küçüğe bütün Substance Morph yolları (Questlog item veritabanından) maliyet hesabına girer. "Fresh Targena al ve Morph yap" gibi öneriler ağaçta ve detay panelinde görünür. Çıktı adetleri de hesaba katılır (1 Ruby → 3 Ruby Powder gibi).
+- **Al-Sat Fırsatları:** Local'den alıp World'de satınca vergi sonrası kâr. Bir iteme basınca son 24 saatin fiyatları ve 1 haftalık grafik açılır.
+- **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
+- **Kâr Sıralaması ve Öner bana:** Craft edip satınca en çok kazandıran itemler. Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
+- **Gathering:** Toplanan malzemelerin Local ve World fiyatları. Bir malzemeye basınca onu elde etmenin bütün yolları (doğrudan al, Odyle'dan ya da büyük malzemeden çevir) ucuzdan pahalıya sıralanır.
+- **Odyle önerileri:** Odyle türlerinin fiyatı, morph ile neler yapıldığı ve malzemeyi almak yerine Odyle ile yapmanın kazancı.
+- **Seçtiklerim:** Kartlardaki yıldızla takibe alınan itemler; fiyat ucuzlayınca uyarı gelir. İstersen oyun açıkken ekranın sağ altında küçük bir kartta görünür (oyun Pencereli ya da Kenarlıksız pencere modunda olmalı; uygulama oyuna dokunmaz).
+- **Statlar:** Main Stats ekranındaki 6 ana statın ve 10 tanrı statının ne verdiği.
+- **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
+- **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
+- Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur, elle girilen fiyatlar önceliklidir.
+
+| GearCraft | Guard listesi |
 | :---: | :---: |
-| [![Kategoriler](tools/docs/categories.png)](tools/docs/categories.png) | [![Arama](tools/docs/search.png)](tools/docs/search.png) |
+| [![GearCraft kategorileri](tools/docs/gearcraft.png)](tools/docs/gearcraft.png) | [![Guard listesi](tools/docs/gearcraft-list.png)](tools/docs/gearcraft-list.png) |
 
-| Malzeme fiyatları | Al-Sat Fırsatları |
+| ItemCraft | Morph ve seçtiklerim |
 | :---: | :---: |
-| [![Malzeme fiyatları](tools/docs/materials.png)](tools/docs/materials.png) | [![Al-Sat Fırsatları](tools/docs/trades.png)](tools/docs/trades.png) |
+| [![ItemCraft kategorileri](tools/docs/itemcraft.png)](tools/docs/itemcraft.png) | [![Targena morph yolları ve seçtiklerim](tools/docs/watch.png)](tools/docs/watch.png) |
 
-| Kâr Sıralaması | Maliyet dökümü |
+| Al-Sat Fırsatları | 1 haftalık grafik |
 | :---: | :---: |
-| [![Kâr Sıralaması](tools/docs/profit.png)](tools/docs/profit.png) | [![Maliyet dökümü](tools/docs/profit-detail.png)](tools/docs/profit-detail.png) |
+| [![Al-Sat Fırsatları](tools/docs/trades.png)](tools/docs/trades.png) | [![1 haftalık grafik](tools/docs/trade-chart.png)](tools/docs/trade-chart.png) |
 
-| Öner bana | Otomatik öneriler |
+| MustBuy | Kâr Sıralaması |
 | :---: | :---: |
-| [![Öner bana](tools/docs/top.png)](tools/docs/top.png) | [![Otomatik öneriler](tools/docs/suggestions.png)](tools/docs/suggestions.png) |
+| [![MustBuy](tools/docs/mustbuy.png)](tools/docs/mustbuy.png) | [![Kâr Sıralaması](tools/docs/profit.png)](tools/docs/profit.png) |
 
-## Questlog · Bakarma
-
-[![Çevrimiçi tarifler ve net satış tutarları](tools/docs/questlog.png)](tools/docs/questlog.png)
-
-| Yöntem ekle | Malzeme seç |
+| Gathering | En ucuz elde etme yolu |
 | :---: | :---: |
-| [![Yöntem ekle](tools/docs/method-add.png)](tools/docs/method-add.png) | [![Malzeme seç](tools/docs/picker.png)](tools/docs/picker.png) |
+| [![Gathering](tools/docs/gathering.png)](tools/docs/gathering.png) | [![En ucuz elde etme yolu](tools/docs/acquisition.png)](tools/docs/acquisition.png) |
 
-| Yöntemi düzenle | Elde etme yolu ekle |
+| Odyle önerileri | Statlar |
 | :---: | :---: |
-| [![Yöntemi düzenle](tools/docs/method-edit.png)](tools/docs/method-edit.png) | [![Elde etme yolu ekle](tools/docs/source.png)](tools/docs/source.png) |
+| [![Odyle önerileri](tools/docs/odyle.png)](tools/docs/odyle.png) | [![Statlar](tools/docs/stats.png)](tools/docs/stats.png) |
 
-| Ayarlar | Dil seç |
-| :---: | :---: |
-| [![Ayarlar](tools/docs/settings.png)](tools/docs/settings.png) | [![Dil seç](tools/docs/language.png)](tools/docs/language.png) |
+| Otomatik öneriler |
+| :---: |
+| [![Al-Sat ve Craft önerileri](tools/docs/suggestions.png)](tools/docs/suggestions.png) |
 
-| Form uyarısı | Oyun verisi önizlemesi |
-| :---: | :---: |
-| [![Form uyarısı](tools/docs/notification.png)](tools/docs/notification.png) | [![Oyun verisi önizlemesi](tools/docs/loading.png)](tools/docs/loading.png) |
+## Veri kaynakları
+
+- **Fiyatlar:** Local ve World ilanları [Questlog](https://questlog.gg/aion-2)'dan alınır (Refresh düğmesi). Oyun gerçekleşen satışları yayınlamadığı için geçmiş fiyatlar en ucuz ilan fiyatlarıdır.
+- **Item adı, ikon, kategori:** NCSoft'un resmi Aion 2 sözlüğü. Sözlükte olmayan itemlerin adı ve ikonu Questlog item veritabanından gelir.
+- **Tarifler:** aion2hub.com'dan derlenip uygulamaya gömüldü (`data/seed.json`). Morph yolları `data/morph.json` dosyasında.
+- **Stat açıklamaları:** aion2data.com ve lum.gg.
+- **Kullanıcı verisi:** `%APPDATA%\Aion2 Craft Market\aion2-data.json`. İçe/Dışa aktar ile tarifler paylaşılabilir.
+
+Daha fazla ayrıntı: [Kurulum ve kullanım rehberi](tools/docs/rehber.md)
+
+## Geliştirme
+
+```
+npm install
+npm start                                                   # geliştirme modunda çalıştır
+npm run pack:win                                            # Windows paketi
+node test/cost.test.js                                      # birim testleri: test/*.test.js
+node_modules/electron/dist/electron.exe test/smoke-tools.js # Electron smoke testleri: test/smoke-*.js
+node tools/build-morph.js                                   # morph yollarını Questlog'dan yenile
+```
+
+## Sürüm yayınlama ve otomatik güncelleme
+
+Kurulu uygulama her açılışta bu reponun Releases sayfasındaki son kararlı sürümü kontrol eder.
+
+1. Sürümü `package.json` ve `package-lock.json` içinde artır (örn. `npm version 0.13.8 --no-git-tag-version`).
+2. `npm run pack:win` çalıştır, sonra `installer` klasöründe `./build.ps1` ve `./verify.ps1`.
+3. Bu repoda `v0.13.8` etiketli bir Release aç, `Aion2CraftMarket-Setup-0.13.8-x64.exe` dosyasını adı değişmeden yükle ve en son sürüm olarak yayımla.
+
+Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. Hata olursa mevcut sürüm açık kalır. 0.13.0 ve öncesi güncellemeleri eski Aion2CraftMarket-Releases reposundan alıyordu; 0.13.1'den beri bu repo kullanılıyor.
+
+## Son sürümler
+
+- **0.13.7:** MustBuy'da "Ekipmanı göster" kutucuğu.
+- **0.13.6:** GearCraft ve ItemCraft düğmeleri; sol panel kaldırıldı, Craft hedefi üst çubukta.
+- **0.13.5:** Ekipman craftlarında yanma hesabı (varsayılan %20 başarı).
+- **0.13.4:** MustBuy'da fiyatlar ortalı, iteme basınca 1 haftalık grafik.
+- **0.13.3:** Oyun açıkken sağ altta seçtiklerim, Statlar düğmesi, World ilanı olmayan itemlerin önerilmesi.
+- **0.13.2:** Al-Sat penceresinde 1 haftalık grafik.
+- **0.13.1:** Kod, kurulum ve güncellemeler tek public repoda.
+- **0.13.0:** Tek Refresh düğmesi (sadece Questlog), en ucuz elde etme yolu, MustBuy, yan yana öneri kartları.
+- **0.12.9 – 0.13.0:** Alışveriş listesi, fiyat alarmları, kâr takibi ve Aion2.exchange kaynağı kaldırıldı.
 
 *Burak Gülırmak tarafından yapıldı.*
-
-## Windows otomatik güncelleme
-
-0.9.8 ile birlikte kurulu x64 uygulama her açılışta GitHub Releases üzerindeki son kararlı sürümü kontrol eder. İlk geçişte 0.9.8 kurulumunu bir kez çalıştırın. Geliştirme kopyası ve özel klasördeki test kurulumları kendini güncellemez.
-
-1. Sürümü package.json ve package-lock.json içinde artırın. Örneğin `npm version 0.9.9 --no-git-tag-version` kullanabilirsiniz.
-2. `npm run pack:win` çalıştırın. installer klasöründe `./build.ps1` ve `./verify.ps1` çalıştırın.
-3. İlgili commit için GitHub'da örneğin `v0.9.9` etiketli taslak Release oluşturun. `Aion2CraftMarket-Setup-0.9.9-x64.exe` dosyasını adı değişmeden yükleyin. Sürümü kararlı ve en son sürüm olarak yayımlayın.
-
-Uygulama GitHub'ın dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessiz kurulum başlar ve uygulama yeniden açılır. İndirme veya doğrulama hatasında mevcut sürüm açık kalır. Yayın yetkisi olan kişiler istemcilere kod dağıtabildiğinden depo erişimini koruyun.
-
-## 0.13.1 · Tek public repo
-
-- Kod reposu public. Kurulum dosyaları ve otomatik güncelleme artık doğrudan **burakgulirmak35/Aion2CraftMarket** release'lerinden gelir. 0.13.1 eski Releases reposuna da konur ki eski kurulumlar yeni adrese geçsin.
-
-## 0.12.2 · Odyle önerileri
-
-- Üstteki "💎 Odyle önerileri" düğmesi: Odyle, Fine, Pure ve Radiant Odyle sırayla, her birinin alış fiyatı, morph ile neler yapıldığı, malzemeyi almak yerine Odyle ile yapmanın kazancı ve satılsaydı kâr/zarar. Odyle ile yapılanlar bağlı olduğu için almaktan kazanca göre sıralanır.
-
-## 0.12.1 · Bütün morph yolları
-
-- Morph yolları artık Questlog item veritabanından geliyor: 3 yerine 63 yol (Odyle ile kütük, maden, taş, bitki; Fine/Pure/Radiant malzemeden alt seviyeye). Yenilemek için: `node tools/build-morph.js`. Elle eklenen yollar (`source` alanı olanlar) korunur.
-
-## 0.11.6 · İsimsiz itemler
-
-- Resmi Aion 2 sözlüğünde olmayan ama markette satılan itemler (yeni Wrathful artwork'ler, Sealed kanatlar) artık "Ürün #..." yerine isim ve ikonla görünür. İsim ve ikon Questlog item veritabanından alınır; ikonu olmayan artwork'ler temel artwork'ün ikonunu kullanır.
-
-## 0.11.2 · Güncellemeler ayrı repodan
-
-- (0.13.1 ile değişti) Kurulum dosyaları ayrı Aion2CraftMarket-Releases reposundaydı.
-
-## 0.11.1 · Karşılama kartı
-
-- Uygulama açılırken Burak Gülırmak'tan bir merhaba kartı çıkar ("Thank you!" düğmesine basmadan uygulama başlamaz).
-
-## 0.11.0 · Planlama araçları
-
-- **Alışveriş listesi (🛒):** Craft edeceğin ürünleri ve adetlerini ekle. Bütün malzemeler, adetler, nereden alınacağı (Server, World, NPC) ve toplam maliyet tek listede çıkar. Daha ucuzsa alt malzemeler de craft edilir ve craft sırası gösterilir. Aldıklarını işaretle, istersen kâr takibine alış olarak yaz.
-- **Toplu craft:** Ürün detayında adet gir (örn. 10). Maliyet, vergi sonrası satış ve kâr o adede göre hesaplanır. Gereken adet ilan sayısından fazlaysa fazlası 7 günlük medyan fiyattan tahmin edilir ve uyarı çıkar.
-- **Fiyat alarmı (🔔):** "Targena Local 3.000 altına düşerse" gibi alarm kur. Fiyatlar her yenilendiğinde kontrol edilir; tetiklenince ekranda kart ve Windows bildirimi çıkar.
-- **Fiyat geçmişi:** Ürün detayında 24 saat, 7 gün ve 30 günlük Local ve World fiyat grafiği, en ucuz saat önerisi. Aşırı uç ilanlar (yanlış fiyat, olası RMT) istatistiklere katılmaz.
-- **Kâr takibi (📒):** Alım ve satımlarını kaydet. Bugün, bu hafta ve toplam kâr ile günlük ve haftalık tablo gösterilir. Satışlarda Local %10, World %20 vergi düşülür.
-- **Odyle düğmesi:** Son 7 günün en düşük, en yüksek, ortanca fiyatı ve şu anki fiyat. Fiyat son 7 günün en ucuz %10'una girince "Odyle almalısın, şu an çok ucuz" kartı ve bildirimi çıkar.
-- Server ile World arası al-sat listesi zaten **Al-Sat Fırsatları** panelinde.
-
-## 0.10.2 · Craft ağacında zoom
-
-- Ctrl + fare tekerleği imlecin olduğu yere yakınlaştırır/uzaklaştırır (%30 – %200). Ctrl + / Ctrl − / Ctrl 0 klavyeden de çalışır.
-- Sağ alttaki çubukta −, %100 (sıfırla), + ve ⤢ (ağacı ekrana sığdır) düğmeleri var. Seçilen zoom kaydedilir.
-
-## 0.10.0 · Morph ve olası RMT
-- **Morph önerisi:** Craft ağacında morph yolları itemin sağında oklarla açılır (0.10.1), detay panelinde özet kart çıkar: "Doğrudan Targena al" ya da
-  "Fresh Targena al ve Morph yap". Adet başı fiyatlar karşılaştırılır (1 Fresh Targena → 3 Targena gibi), fiyat eksikse de kart görünür.
-  Morph yolları maliyet hesabına, "En ucuz yol"a ve Kâr Sıralaması'ndaki en ucuz üretim yoluna dahildir.
-  Yeni yollar `data/morph.json` dosyasına eklenir.
-- **Olası RMT uyarısı:** En fazla 2 ilanı olan ve beklenen fiyatın (7 günlük ortalama, diğer pazar, son 24 saat, üretim maliyeti)
-  en az 3 katına listelenen itemlerde "⚠ Olası RMT" işareti çıkar. Bu fiyatlar öneri popup'ına alınmaz.
