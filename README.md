@@ -16,7 +16,7 @@
 - **MustBuy:** Bütün itemler haftalık fiyatına göre en uygundan en pahalıya. Haftalık fiyatın %10 altındakiler yıldızlı. Ekipman bir kutucukla gösterilir ya da gizlenir.
 - **MustCraft:** Craft edip satınca kâr eden bütün itemler, en kârlıdan (vergi sonrası, ekipmanda yanma dahil). Maliyetinin %20'si veya daha fazlası kadar kâr edenler yıldızlı. Ekipman bir kutucukla gösterilir; iteme basınca 1 haftalık grafik, Ağaç düğmesiyle craft ağacı açılır. MustBuy ve MustCraft düğmelerinin kenarı parlar.
 - **Kâr Sıralaması:** Bütün craftların maliyet ve kâr tablosu.
-- **Otomatik öneriler:** Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
+- **Otomatik öneriler:** Otomatik yenilemede Al-Sat ve Craft için yan yana iki öneri kartı (5'er item) çıkar; – ile sağ altta küçük bir düğmeye küçülür. World'de o an ilanı olmayan itemler son 7 günün World fiyatıyla, işaretli olarak önerilir.
 - **Gathering:** Toplanan malzemelerin Local ve World fiyatları. Bir malzemeye basınca onu elde etmenin bütün yolları (doğrudan al, Odyle'dan ya da büyük malzemeden çevir) ucuzdan pahalıya sıralanır.
 - **Odyle önerileri:** Odyle türlerinin fiyatı, morph ile neler yapıldığı ve malzemeyi almak yerine Odyle ile yapmanın kazancı.
 - **Seçtiklerim:** Kartlardaki yıldızla takibe alınan itemler; fiyat ucuzlayınca uyarı gelir. İstersen oyun açıkken ekranın sağ altında küçük bir kartta görünür (oyun Pencereli ya da Kenarlıksız pencere modunda olmalı; uygulama oyuna dokunmaz).
@@ -86,6 +86,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.11:** MustBuy ve MustCraft büyük ikonlu kartlar; öneri kartları küçültülebiliyor.
 - **0.13.10:** Yeni ay ikonu; World fiyatları sadece Questlog'dan (elle giriş kaldırıldı).
 - **0.13.9:** Öner bana yerine MustCraft; MustBuy ve MustCraft düğmeleri parlıyor.
 - **0.13.8:** MustBuy, Odyle ile yapılabilen malzemeleri göstermez.

@@ -1388,6 +1388,8 @@ function tradeSuggestions(limit) {
 
 // Two floating cards side by side, 5 trade and 5 craft suggestions, refreshed with the prices.
 const POPUP_COUNT = 5;
+// Minimized suggestion cards stay minimized (a small button at the bottom right) across automatic refreshes.
+const popupMinimized = { trades: false, craft: false };
 async function showSuggestionPopup(profits) {
   const box = $('#suggestPopup');
   if (!useQuest() || !savedMarket()) { box.hidden = true; return; }
@@ -1402,19 +1404,24 @@ async function showSuggestionPopup(profits) {
     iconEl(it, 'sm'),
     h('span', { class: 'pop-main' }, h('span', { class: `grade-${it.grade || ''}`, text: it.name }), h('small', { text: line })));
   const time = new Date(savedMarket().at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' });
-  const card = (title, list, empty) => {
-    const el = h('div', { class: 'suggest-popup' },
+  const card = (key, title, list, empty) => {
+    const close = node => { node.remove(); if (!box.children.length) box.hidden = true; };
+    const el = h('div', { class: 'suggest-popup', 'data-key': key },
       h('header', {}, h('strong', { text: title + ' · ' + time }),
-        h('button', { class: 'btn ghost small', 'aria-label': uiText("Kapat"), text: '×', onclick: () => { el.remove(); if (!box.children.length) box.hidden = true; } })),
+        h('span', { class: 'pop-actions' },
+          h('button', { class: 'btn ghost small pop-min', 'aria-label': uiText("Küçült"), title: uiText("Küçült"), text: '–', onclick: () => { popupMinimized[key] = true; el.replaceWith(mini); } }),
+          h('button', { class: 'btn ghost small', 'aria-label': uiText("Kapat"), text: '×', onclick: () => close(el) }))),
       list.length ? list : h('div', { class: 'muted small', text: empty }));
-    return el;
+    const mini = h('button', { class: 'suggest-mini', 'data-key': key, title: uiText("Aç"), onclick: () => { popupMinimized[key] = false; mini.replaceWith(el); } },
+      h('span', { text: '▴ ' + title }), h('span', { class: 'suggest-mini-count', text: String(list.length) }));
+    return popupMinimized[key] ? mini : el;
   };
   box.replaceChildren(
-    card(uiText("Al-Sat"), trades.map(t => entry(t.it,
+    card('trades', uiText("Al-Sat"), trades.map(t => entry(t.it,
       t.past ? `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ~")}${fmt(t.world)} · +${fmt(t.profit)} · ⚠ ${fill("World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).", { hours: t.past.hours })}`
       : `${uiText("Local al ")}${fmt(t.local)} → ${uiText("World sat ")}${fmt(t.world)} · +${fmt(t.profit)}${range24h(t.id) ? ' · ' + uiText("24s ") + rangeText(t.id) : ''}`,
       () => { box.hidden = true; openTrades(t.it.name); })), uiText("Şu an kârlı al-sat yok.")),
-    card('Craft', crafts.map(c => entry(item(c.id),
+    card('craft', 'Craft', crafts.map(c => entry(item(c.id),
       `+${fmt(c.top)} · ${uiText("sat: ")}${WHERE_LONG[c.sellWhere] || ''} ${fmt(c.sell)}${c.viaBest ? ' · ' + uiText("en ucuz yol") : ''}`,
       () => { box.hidden = true; openItem(c.id); })), uiText("Şu an kârlı craft yok.")));
   box.hidden = false;

@@ -734,6 +734,24 @@ async function openAcquisition(id, back) {
     [back ? h('button', { class: 'btn', text: uiText("← Geri"), onclick: () => back() }) : null, h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
 }
 
+// ---------- MustBuy / MustCraft cards ----------
+// A large icon card; clicking it opens the 1 week price chart.
+function mustCard(id, star, sub, big, figures, extra) {
+  const it = item(id);
+  return h('div', { class: 'sug-card must-card' + (star ? ' starred' : ''), title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id, it }) },
+    star ? h('div', { class: 'must-star', text: '★' }) : null,
+    h('div', { class: 'card-head' }, iconEl(it, 'lg'),
+      h('div', { class: 'li-main' }, h('div', { class: `card-name cell-item grade-${it.grade || ''}`, text: marketName(id) }), h('div', { class: 'card-sub', text: sub }))),
+    big,
+    h('div', { class: 'card-prices' }, figures.flatMap(([k, v]) => [h('span', { class: 'k', text: k }), h('span', { class: 'v', text: v })])),
+    extra || null);
+}
+function mustFill(grid, cards, total, limit, emptyText, more) {
+  if (!cards.length) cards.push(h('div', { class: 'muted must-empty', text: emptyText }));
+  if (total > limit) cards.push(h('button', { class: 'btn must-more', text: fill("+{n} item daha göster", { n: total - limit }), onclick: more }));
+  grid.replaceChildren(...cards);
+}
+
 // ---------- MustBuy ----------
 // Every item with a 7 day median (the weekly price), on the market where it is cheapest compared to its weekly price.
 // A star marks items at least 10% below their weekly price.
@@ -758,13 +776,11 @@ async function openMustBuy() {
   // potions, scrolls and materials always show. The choice is remembered.
   const gearBox = h('input', { type: 'checkbox' });
   gearBox.checked = localStorage.getItem('mustBuyGear') === '1';
-  const tbody = h('tbody');
-  const table = h('table', { class: 'shop-table must-buy-table' },
-    h('thead', {}, h('tr', {}, ['', uiText("Item"), uiText("Pazar"), uiText("Şu anki fiyat"), uiText("Haftalık fiyat"), uiText("Fark")].map(t => h('th', { text: t })))), tbody);
+  const tbody = h('div', { class: 'suggest-grid must-grid must-buy-grid' });
   modal('⭐ MustBuy', h('div', { class: 'must-buy' },
     h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") })),
       h('label', { class: 'row', title: uiText("Silah, zırh, guard ve aksesuarları listede göster") }, gearBox, h('span', { text: uiText("Ekipmanı göster") }))),
-    status, h('div', { class: 'must-buy-wrap' }, table)), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+    status, tbody), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
   $('#modalRoot .modal').classList.add('wide');
   try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
   catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
@@ -786,17 +802,11 @@ async function openMustBuy() {
       time: saved ? new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : '–' });
     const rows = found.slice(0, limit).map(r => {
       const diff = (r.ratio - 1) * 100;
-      return h('tr', { class: r.ratio <= MUST_BUY_RATIO ? 'starred' : '' },
-        h('td', { class: 'must-star', text: r.ratio <= MUST_BUY_RATIO ? '★' : '' }),
-        h('td', {}, h('button', { class: 'recipeLink cell-item', title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id: r.id, it: item(r.id) }) }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
-        h('td', { text: r.market === 'world' ? 'World' : 'Local' }),
-        h('td', { class: 'num', text: fmt(r.price) }),
-        h('td', { class: 'num', text: fmt(r.weekly) }),
-        h('td', { class: 'num ' + (diff < 0 ? 'pos' : diff > 0 ? 'neg' : ''), text: (diff > 0 ? '+' : '') + uiPercent(diff.toFixed(0)) }));
+      return mustCard(r.id, r.ratio <= MUST_BUY_RATIO, r.market === 'world' ? 'World' : 'Local',
+        h('div', { class: 'sug-profit must-big ' + (diff < 0 ? 'pos' : diff > 0 ? 'neg' : ''), text: (diff > 0 ? '+' : '') + uiPercent(diff.toFixed(0)) }),
+        [[uiText("Şu anki fiyat"), fmt(r.price)], [uiText("Haftalık fiyat"), fmt(r.weekly)]]);
     });
-    if (!rows.length) rows.push(h('tr', {}, h('td', { colspan: 6, class: 'muted', text: all.length ? uiText("Eşleşen ürün yok.") : uiText("Haftalık fiyatı olan item yok. Önce Refresh'e bas.") })));
-    if (found.length > limit) rows.push(h('tr', {}, h('td', { colspan: 6 }, h('button', { class: 'btn small', text: fill("+{n} item daha göster", { n: found.length - limit }), onclick: () => { limit += 300; draw(); } }))));
-    tbody.replaceChildren(...rows);
+    mustFill(tbody, rows, found.length, limit, all.length ? uiText("Eşleşen ürün yok.") : uiText("Haftalık fiyatı olan item yok. Önce Refresh'e bas."), () => { limit += 300; draw(); });
   };
   search.addEventListener('input', () => { limit = 200; draw(); });
   starOnly.addEventListener('change', () => { limit = 200; draw(); });
@@ -826,13 +836,11 @@ async function openMustCraft() {
   const starOnly = h('input', { type: 'checkbox' });
   const gearBox = h('input', { type: 'checkbox' });
   gearBox.checked = localStorage.getItem('mustCraftGear') === '1';
-  const tbody = h('tbody');
-  const table = h('table', { class: 'shop-table must-buy-table must-craft-table' },
-    h('thead', {}, h('tr', {}, ['', uiText("Item"), uiText("Satış yeri"), uiText("Maliyet"), uiText("Vergi sonrası"), uiText("Kâr"), '%', ''].map(t => h('th', { text: t })))), tbody);
+  const tbody = h('div', { class: 'suggest-grid must-grid must-craft-grid' });
   modal('⭐ MustCraft', h('div', { class: 'must-buy' },
     h('div', { class: 'row' }, search, h('label', { class: 'row' }, starOnly, h('span', { text: uiText("Sadece yıldızlılar") })),
       h('label', { class: 'row', title: uiText("Silah, zırh, guard ve aksesuarları listede göster") }, gearBox, h('span', { text: uiText("Ekipmanı göster") }))),
-    status, h('div', { class: 'must-buy-wrap' }, table)), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
+    status, tbody), [h('button', { class: 'btn', text: uiText("Kapat"), onclick: closeModal })]);
   $('#modalRoot .modal').classList.add('wide');
   try { await Promise.all([ensureFreshPrices(), loadCatalog()]); }
   catch (e) { toast(uiText("Fiyatlar güncellenemedi. ") + errText(e), true); }
@@ -850,18 +858,12 @@ async function openMustCraft() {
     status.textContent = fill("{count} kârlı craft · {stars} tanesi maliyetinin %20 veya daha fazlası kadar kâr ediyor · fiyatlar {time}", {
       count: all.length.toLocaleString(uiText("tr-TR")), stars: all.filter(starred).length.toLocaleString(uiText("tr-TR")),
       time: saved ? new Date(saved.at).toLocaleTimeString(uiText("tr-TR"), { hour: '2-digit', minute: '2-digit' }) : '–' });
-    const rows = found.slice(0, limit).map(r => h('tr', { class: starred(r) ? 'starred' : '' },
-      h('td', { class: 'must-star', text: starred(r) ? '★' : '' }),
-      h('td', {}, h('button', { class: 'recipeLink cell-item', title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id: r.id, it: item(r.id) }) }, iconEl(item(r.id), 'sm'), h('span', { text: marketName(r.id) }))),
-      h('td', { text: r.r.sellWhere === 'world' ? 'World' : 'Local' }),
-      h('td', { class: 'num', text: fmt(Math.round(r.cost)) }),
-      h('td', { class: 'num', text: fmt(Math.round(r.r.net)) }),
-      h('td', { class: 'num pos', text: '+' + fmt(Math.round(r.profit)) }),
-      h('td', { class: 'num pos', text: r.margin != null ? uiPercent((r.margin * 100).toFixed(0)) : '' }),
-      h('td', {}, h('button', { class: 'btn small', text: uiText("Ağaç"), title: uiText("Craft ağacını aç"), onclick: () => { closeModal(); openItem(r.id); } }))));
-    if (!rows.length) rows.push(h('tr', {}, h('td', { colspan: 8, class: 'muted', text: all.length ? uiText("Eşleşen ürün yok.") : uiText("Şu an kârlı bir craft yok. Önce Refresh'e bas.") })));
-    if (found.length > limit) rows.push(h('tr', {}, h('td', { colspan: 8 }, h('button', { class: 'btn small', text: fill("+{n} item daha göster", { n: found.length - limit }), onclick: () => { limit += 300; draw(); } }))));
-    tbody.replaceChildren(...rows);
+    const rows = found.slice(0, limit).map(r => mustCard(r.id, starred(r), fill("Satış · {market}", { market: r.r.sellWhere === 'world' ? 'World' : 'Local' }),
+      h('div', { class: 'must-big-row' }, h('span', { class: 'sug-profit must-big pos', text: '+' + fmt(Math.round(r.profit)) }),
+        h('span', { class: 'sug-pct', text: r.margin != null ? uiPercent((r.margin * 100).toFixed(0)) : '' })),
+      [[uiText("Maliyet"), fmt(Math.round(r.cost))], [uiText("Vergi sonrası"), fmt(Math.round(r.r.net))]],
+      h('button', { class: 'btn small must-tree', text: uiText("Ağaç"), title: uiText("Craft ağacını aç"), onclick: e => { e.stopPropagation(); closeModal(); openItem(r.id); } })));
+    mustFill(tbody, rows, found.length, limit, all.length ? uiText("Eşleşen ürün yok.") : uiText("Şu an kârlı bir craft yok. Önce Refresh'e bas."), () => { limit += 300; draw(); });
   };
   search.addEventListener('input', () => { limit = 200; draw(); });
   starOnly.addEventListener('change', () => { limit = 200; draw(); });

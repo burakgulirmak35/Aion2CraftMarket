@@ -35,12 +35,12 @@ app.on('browser-window-created',(_,win)=>{
         {id:'610670042',sell:5000,sellWhere:'server',net:4500,unitBuy:6000,profit:-1500,profitBest:null},
         {id:'610670046',sell:90000,sellWhere:'server',net:81000,unitBuy:1000,profit:80000,profitBest:null,rmt:{}}];1`);
       await js("document.getElementById('mustCraftBtn').click();1");
-      const rows=()=>js("JSON.stringify([...document.querySelectorAll('.must-craft-table tbody tr')].map(r=>[...r.cells].map(c=>c.textContent)))");
-      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-craft-table tbody .cell-item').length>0"));i++)await sleep(100);
+      const rows=()=>js("JSON.stringify([...document.querySelectorAll('.must-craft-grid .must-card')].map(r=>[r.querySelector('.must-star')?.textContent||'',r.querySelector('.cell-item').textContent,r.querySelector('.card-sub').textContent,...[...r.querySelectorAll('.card-prices .v')].map(v=>v.textContent),r.querySelector('.must-big').textContent,r.querySelector('.sug-pct').textContent]))");
+      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-craft-grid .cell-item').length>0"));i++)await sleep(100);
       let shown=JSON.parse(await rows());console.log(JSON.stringify(shown));
       // gear hidden by default, losses and RMT left out, best way used (6000 = 16000 - 10000)
       assert.equal(shown.length,2);
-      assert.deepEqual(shown[0].slice(0,7),['★','Ürün #511000001','World','10.000','16.000','+6.000','%60']);
+      assert.deepEqual(shown[0],['★','Ürün #511000001','Satış · World','10.000','16.000','+6.000','%60']);
       assert.equal(shown[1][0],'','300 on 4200 is under 20%, no star');
       assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^2 kârlı craft · 1 tanesi/);
       await js("[...document.querySelectorAll('.must-buy label')].find(l=>/Ekipman/.test(l.textContent)).querySelector('input').click();1");
@@ -48,10 +48,10 @@ app.on('browser-window-created',(_,win)=>{
       assert.equal(shown.length,3,'gear shown when ticked');assert.equal(shown[0][5],'+150.000','most profitable first');
       await js("[...document.querySelectorAll('.must-buy label')].find(l=>/yıldızlı/.test(l.textContent)).querySelector('input').click();1");
       assert.equal(JSON.parse(await rows()).length,2,'stars only');
-      await js("document.querySelector('.must-craft-table .cell-item').click();1");
+      await js("document.querySelector('.must-craft-grid .must-card').click();1");
       for(let i=0;i<40&&!(await js("!!document.querySelector('.trade-history[open] .chart-svg')"));i++)await sleep(100);
       assert.equal(await js("!!document.querySelector('.trade-history[open] .chart-svg')"),true,'chart popup');
-      await js("document.querySelector('.trade-history').close();document.querySelector('.must-craft-table td:last-child button').click();1");
+      await js("document.querySelector('.trade-history').close();document.querySelector('.must-craft-grid .must-tree').click();1");
       await sleep(300);
       assert.equal(await js("!!document.querySelector('#modalRoot .must-buy')"),false,'tree button closes the list');
       app.exit(0);

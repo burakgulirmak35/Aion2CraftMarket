@@ -1,4 +1,4 @@
-// MustBuy: prices centred under their headers; clicking an item opens the 1 week chart popup.
+// MustBuy: large icon cards; clicking an item opens the 1 week chart popup.
 const {app}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const dir=fs.mkdtempSync(path.join(app.getPath('temp'),'aion-mustbuy-'));
@@ -24,13 +24,9 @@ app.on('browser-window-created',(_,win)=>{
     try{
       await sleep(1000);
       js("openMustBuy()");
-      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-buy-table tbody .cell-item').length===2"));i++)await sleep(100);
-      const align=JSON.parse(await js("JSON.stringify([...document.querySelectorAll('.must-buy-table tbody tr:first-child td, .must-buy-table thead th')].map(c=>getComputedStyle(c).textAlign))"));
-      console.log(align.join(' '));
-      // header and row cells from the 3rd column on are centred
-      assert.deepEqual(align.slice(2,6),['center','center','center','center']);assert.deepEqual(align.slice(8,12),['center','center','center','center']);
-      // gear is hidden by default, wings and materials always show; items made from Odyle (Targena) never show
-      const ids=()=>js("JSON.stringify([...document.querySelectorAll('.must-buy-table tbody tr')].map(r=>r.querySelector('.cell-item')?.textContent))");
+      for(let i=0;i<40&&!(await js("document.querySelectorAll('.must-buy-grid .cell-item').length===2"));i++)await sleep(100);
+            // gear is hidden by default, wings and materials always show; items made from Odyle (Targena) never show
+      const ids=()=>js("JSON.stringify([...document.querySelectorAll('.must-buy-grid .must-card')].map(r=>r.querySelector('.cell-item')?.textContent))");
       let shown=JSON.parse(await ids());console.log(shown.join(', '));
       assert.equal(shown.length,2);assert.ok(shown.includes('Odyle'),'Odyle stays');assert.ok(!shown.includes('Targena'),'Odyle morph target hidden');assert.ok(!shown.some(n=>/110120021/.test(n)||n===marketNameFix('110120021')));
       assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^2 item/);
@@ -38,7 +34,7 @@ app.on('browser-window-created',(_,win)=>{
       shown=JSON.parse(await ids());assert.equal(shown.length,3,'gear shown when ticked');
       assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^3 item/);
       await js("[...document.querySelectorAll('.must-buy label')].find(l=>/Ekipman/.test(l.textContent)).querySelector('input').click();1");
-      await js("document.querySelector('.must-buy-table .cell-item').click();1");
+      await js("document.querySelector('.must-buy-grid .must-card').click();1");
       for(let i=0;i<40&&!(await js("!!document.querySelector('.trade-history[open] .chart-svg')"));i++)await sleep(100);
       assert.equal(await js("!!document.querySelector('.trade-history[open] .chart-svg')"),true,'chart popup');
       assert.equal(await js("document.querySelector('.trade-history .range-buttons .on').textContent"),'7g');
