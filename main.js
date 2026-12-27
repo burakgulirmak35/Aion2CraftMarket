@@ -239,13 +239,14 @@ function registerIpc() {
     return require('./market').fetchItemHistory(Number(itemId), Number(marketId), String(range), getJson);
   });
   // Price alerts: a Windows notification, and the taskbar button flashes while the window is in the background.
-  ipcMain.handle('notify:show', (event, title, body) => {
+  ipcMain.handle('notify:show', (event, title, body, action) => {
     if (event.sender !== mainWin.webContents) return false;
     const text = v => String(v ?? '').slice(0, 300);
     if (!mainWin.isFocused()) mainWin.flashFrame(true);
     if (!Notification.isSupported()) return false;
     const n = new Notification({ title: text(title), body: text(body) });
-    n.on('click', () => { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); });
+    // clicking brings the window back (also from the tray) and opens the list the notification is about
+    n.on('click', () => { showMain(); if (typeof action === 'string' && mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('notify:click', action.slice(0, 40)); });
     n.show();
     return true;
   });

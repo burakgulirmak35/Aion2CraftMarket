@@ -100,3 +100,21 @@ console.log('outliers: all tests passed');
   require('assert').strictEqual(b.value, 2000); require('assert').strictEqual(Math.round(b.profit), 1800 - 3999);
   console.log('odyle advice: ok');
 }
+
+{
+  // time to sell: listings that disappear count as gone; a rise of the cheapest price with the same count counts once
+  const assert = require('assert');
+  const { sellSpeed } = require('../renderer/planner.js');
+  const h = 3600000;
+  assert.strictEqual(sellSpeed([]), null, 'no data');
+  assert.strictEqual(sellSpeed(Array.from({ length: 20 }, (_, i) => ({ t: i * h, low: 100, listings: 5 }))), null, 'under 48 hours');
+  const flat = sellSpeed(Array.from({ length: 49 }, (_, i) => ({ t: i * h, low: 100, listings: 5 })));
+  assert.strictEqual(flat.gone, 0); assert.strictEqual(flat.wait, null, 'nothing went: no time');
+  // 48 hours: the count drops by 2 every 4 hours (refilled in between) and the cheapest price rises once
+  const pts = Array.from({ length: 49 }, (_, i) => ({ t: i * h, low: i === 30 ? 120 : 100, listings: i % 4 === 3 ? 3 : 5 }));
+  const s = sellSpeed(pts);
+  assert.strictEqual(s.hours, 48);
+  assert.strictEqual(s.gone, 12 * 2 + 1);
+  assert.strictEqual(Math.round(s.wait * 100) / 100, Math.round(48 / 25 * 100) / 100);
+  console.log('sell speed: ok');
+}

@@ -736,15 +736,108 @@ async function openAcquisition(id, back) {
 
 // ---------- MustBuy / MustCraft cards ----------
 // A large icon card; clicking it opens the 1 week price chart.
-function mustCard(id, star, sub, big, figures, extra) {
+// sellWorld: true / false shows the estimated time to sell on World / Local at the bottom; undefined leaves it out.
+function mustCard(id, star, sub, big, figures, extra, sellWorld) {
   const it = item(id);
-  return h('div', { class: 'sug-card must-card' + (star ? ' starred' : ''), title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id, it }) },
+  const card = h('div', { class: 'sug-card must-card' + (star ? ' starred' : ''), title: uiText("Son 1 haftalık grafiği göster"), onclick: () => showTradeHistory({ id, it }) },
     star ? h('div', { class: 'must-star', text: '★' }) : null,
     h('div', { class: 'card-head' }, iconEl(it, 'lg'),
       h('div', { class: 'li-main' }, h('div', { class: `card-name cell-item grade-${it.grade || ''}`, text: marketName(id) }), h('div', { class: 'card-sub', text: sub }))),
     big,
     h('div', { class: 'card-prices' }, figures.flatMap(([k, v]) => [h('span', { class: 'k', text: k }), h('span', { class: 'v', text: v })])),
     extra || null);
+  if (sellWorld !== undefined) card.append(sellTimeLine(id, !!sellWorld));
+  return card;
+}
+
+// ---------- Estimated time to sell ----------
+// Loaded when the card scrolls into view, three items at a time, from the same 7 day history as the chart.
+const sellTimeQueue = [];
+let sellTimeBusy = 0;
+function sellTimePump() {
+  while (sellTimeBusy < 3 && sellTimeQueue.length) {
+    const job = sellTimeQueue.shift();
+    sellTimeBusy++;
+    job().catch(() => {}).finally(() => { sellTimeBusy--; sellTimePump(); });
+  }
+}
+function sellTimeText(s) {
+  if (!s) return uiText("⏱ Satış süresi: veri yetersiz");
+  if (s.wait == null) return uiText("⏱ Tahmini satış: 1 haftadan uzun");
+  if (s.wait < 1) return uiText("⏱ Tahmini satış: 1 saatten kısa");
+  if (s.wait < 23.5) return fill("⏱ Tahmini satış: ~{n} saat", { n: Math.round(s.wait) });
+  if (s.wait <= 168) return fill("⏱ Tahmini satış: ~{n} gün", { n: Math.round(s.wait / 24) });
+  return uiText("⏱ Tahmini satış: 1 haftadan uzun");
+}
+function sellTimeTitle(s, world) {
+  const market = world ? 'World' : 'Local';
+  if (!s) return fill("{market} pazarında son 7 günün ilan sayısı kayıtlı değil, tahmin yapılamıyor.", { market });
+  return fill("Tahmin: son {hours} saatte {market} pazarında {gone} ilan eksildi (satılan, iptal edilen veya süresi dolan). En ucuz fiyattan koyduğun 1 adet sıradaki alıcıya kalır diye hesaplanır. Oyun satışları yayınlamaz; iptaller yüzünden gerçek süre daha uzun olabilir.", { hours: s.hours, market, gone: s.gone });
+}
+function sellTimeLine(id, world) {
+  const el = h('div', { class: 'sell-time pending', text: uiText("⏱ Satış süresi hesaplanıyor…") });
+  if (!useQuest()) { el.textContent = uiText("⏱ Satış süresi: otomatik fiyatlar kapalı"); el.classList.remove('pending'); return el; }
+  const run = () => sellTimeQueue.push(async () => {
+    if (!el.isConnected) return;
+    const points = await loadHistory(id, world, '7d').catch(() => null);
+    const s = points ? Planner.sellSpeed(points) : null;
+    el.classList.remove('pending');
+    el.classList.toggle('none', !s);
+    el.textContent = sellTimeText(s);
+    el.title = sellTimeTitle(s, world);
+  }) && sellTimePump();
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { io.disconnect(); run(); } });
+    io.observe(el);
+  } else run();
+  return el;
+}
+
+// ---------- Opportunity notifications ----------
+// After each automatic refresh: a Windows notification for items that newly became starred in MustBuy,
+// MustCraft or MustTrade with at least the chosen percentage (settings.oppMinPct; MustBuy: below its weekly
+// price, MustCraft and MustTrade: profit over cost). An item that drops out and comes back is told again.
+const OPP_MIN_DEFAULT = 30;
+function opportunityMin() { return Math.max(1, Number(state.store?.settings?.oppMinPct) || OPP_MIN_DEFAULT); }
+function opportunityRows(min = opportunityMin()) {
+  const out = [];
+  const odyle = odyleMorphTargets();
+  const buyGear = localStorage.getItem('mustBuyGear') === '1', craftGear = localStorage.getItem('mustCraftGear') === '1';
+  for (const r of mustBuyRows()) {
+    const pct = (1 - r.ratio) * 100;
+    if (r.ratio > MUST_BUY_RATIO || pct < min || odyle.has(String(r.id)) || (!buyGear && equipmentGroup(item(r.id)))) continue;
+    out.push({ kind: 'MustBuy', id: String(r.id), pct, line: fill("haftalık fiyatının %{p} altında", { p: pct.toFixed(0) }) });
+  }
+  for (const r of mustCraftRows()) {
+    const pct = r.margin == null ? null : r.margin * 100;
+    if (pct == null || r.margin < MUST_CRAFT_MARGIN || pct < min || (!craftGear && equipmentGroup(item(r.id)))) continue;
+    out.push({ kind: 'MustCraft', id: r.id, pct, line: fill("+{profit} kâr (%{p})", { profit: fmt(Math.round(r.profit)), p: pct.toFixed(0) }) });
+  }
+  for (const r of (typeof tradeSuggestions === 'function' ? tradeSuggestions(Infinity) : [])) {
+    if (!(r.percent >= 20) || r.percent < min) continue;
+    out.push({ kind: 'MustTrade', id: String(r.id), pct: r.percent, line: fill("+{profit} kâr (%{p})", { profit: fmt(Math.round(r.profit)), p: r.percent.toFixed(0) }) });
+  }
+  return out.sort((a, b) => b.pct - a.pct);
+}
+function checkOpportunities() {
+  if (!useQuest() || !savedMarket() || state.store.settings.oppNotify === false) return [];
+  const key = 'oppSeen:' + serverKey();
+  const rows = opportunityRows();
+  const now = rows.map(r => r.kind + ':' + r.id);
+  const before = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify(now));
+  if (before == null) return []; // first check on this server: remember, don't flood
+  let seen;
+  try { seen = new Set(JSON.parse(before)); } catch { seen = new Set(); }
+  const fresh = rows.filter(r => !seen.has(r.kind + ':' + r.id));
+  if (!fresh.length) return [];
+  const [top] = fresh;
+  const title = fresh.length === 1 ? fill("⭐ Yeni {kind}: {name}", { kind: top.kind, name: marketName(top.id) })
+    : fill("⭐ {n} yeni fırsat", { n: fresh.length });
+  const body = fresh.length === 1 ? top.line
+    : fresh.slice(0, 3).map(r => `${marketName(r.id)} (${r.kind} %${r.pct.toFixed(0)})`).join(', ') + (fresh.length > 3 ? fill(" ve {n} tane daha", { n: fresh.length - 3 }) : '');
+  window.api.notify(title, body, top.kind).catch(() => {});
+  return fresh;
 }
 function mustFill(grid, cards, total, limit, emptyText, more) {
   if (!cards.length) cards.push(h('div', { class: 'muted must-empty', text: emptyText }));
@@ -804,7 +897,7 @@ async function openMustBuy() {
       const diff = (r.ratio - 1) * 100;
       return mustCard(r.id, r.ratio <= MUST_BUY_RATIO, r.market === 'world' ? 'World' : 'Local',
         h('div', { class: 'sug-profit must-big ' + (diff < 0 ? 'pos' : diff > 0 ? 'neg' : ''), text: (diff > 0 ? '+' : '') + uiPercent(diff.toFixed(0)) }),
-        [[uiText("Şu anki fiyat"), fmt(r.price)], [uiText("Haftalık fiyat"), fmt(r.weekly)]]);
+        [[uiText("Şu anki fiyat"), fmt(r.price)], [uiText("Haftalık fiyat"), fmt(r.weekly)]], null, r.market === 'world');
     });
     mustFill(tbody, rows, found.length, limit, all.length ? uiText("Eşleşen ürün yok.") : uiText("Haftalık fiyatı olan item yok. Önce Refresh'e bas."), () => { limit += 300; draw(); });
   };
@@ -862,7 +955,7 @@ async function openMustCraft() {
       h('div', { class: 'must-big-row' }, h('span', { class: 'sug-profit must-big pos', text: '+' + fmt(Math.round(r.profit)) }),
         h('span', { class: 'sug-pct', text: r.margin != null ? uiPercent((r.margin * 100).toFixed(0)) : '' })),
       [[uiText("Maliyet"), fmt(Math.round(r.cost))], [uiText("Vergi sonrası"), fmt(Math.round(r.r.net))]],
-      h('button', { class: 'btn small must-tree', text: uiText("Ağaç"), title: uiText("Craft ağacını aç"), onclick: e => { e.stopPropagation(); closeModal(); openItem(r.id); } })));
+      h('button', { class: 'btn small must-tree', text: uiText("Ağaç"), title: uiText("Craft ağacını aç"), onclick: e => { e.stopPropagation(); closeModal(); openItem(r.id); } }), r.r.sellWhere === 'world'));
     mustFill(tbody, rows, found.length, limit, all.length ? uiText("Eşleşen ürün yok.") : uiText("Şu an kârlı bir craft yok. Önce Refresh'e bas."), () => { limit += 300; draw(); });
   };
   search.addEventListener('input', () => { limit = 200; draw(); });

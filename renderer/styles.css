@@ -629,3 +629,7 @@ td.where-world { color: #c79bff; font-weight: 600; } td.where-server { color: #8
 @keyframes m-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 @keyframes m-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-22%) rotate(-6deg); } 60% { transform: translateY(0) scale(1.06, .94); } }
 @keyframes m-z { 0%, 100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-8%); } }
+
+/* Estimated time to sell, at the bottom of MustBuy, MustCraft and MustTrade cards */
+.must-card .sell-time { margin-top: auto; padding-top: 8px; font-size: 12px; font-weight: 600; color: #6fd3ff; }
+.must-card .sell-time.pending, .must-card .sell-time.none { color: var(--muted); font-weight: 400; }

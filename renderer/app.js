@@ -858,6 +858,8 @@ function openSettings() {
   const cache = h('input', { type: 'number', min: '1', value: s.priceCacheMinutes || 10 });
   const auto = h('input', { type: 'checkbox' }); auto.checked = s.autoRefresh !== false;
   const mascot = h('input', { type: 'checkbox' }); mascot.checked = s.mascot !== false;
+  const opp = h('input', { type: 'checkbox' }); opp.checked = s.oppNotify !== false;
+  const oppMin = h('input', { type: 'number', min: '1', max: '1000', step: '1', value: opportunityMin(), style: 'width:80px' });
   const gearRate = h('input', { type: 'number', min: '1', max: '100', step: '1', value: gearSuccessRate() });
   modal(uiText("Ayarlar"), h('div', {},
     h('label', { class: 'field' }, h('span', { text: uiText("Arayüz dili") }), language),
@@ -869,11 +871,13 @@ function openSettings() {
     h('div', { class: 'small muted', text: uiText("Silah, zırh, guard ve aksesuar craftları yanabilir, yanınca bütün malzemeler gider. %20 = 4 kez yanar, 5. denemede tutar: maliyet 5 denemenin toplamı olur. Malzeme ve tüketim craftlarında yanma hesaplanmaz.") }),
     h('label', { class: 'row' }, auto, h('span', { text: uiText("Fiyatları 5 dakikada bir yenile ve 2 al-sat + 2 craft önerisi göster") })),
     h('label', { class: 'row' }, mascot, h('span', { text: uiText("Üst çubuktaki ay maskotu (ara sıra komik hareketler)") })),
+    h('div', { class: 'row' }, h('label', { class: 'row' }, opp, h('span', { text: uiText("Yeni yıldızlı MustBuy, MustCraft ve MustTrade fırsatlarında Windows bildirimi · en az %") })), oppMin),
+    h('div', { class: 'small muted', text: uiText("Fiyatlar her yenilendiğinde bakılır (uygulama tepsideyken de). MustCraft ve MustTrade için kâr yüzdesi, MustBuy için haftalık fiyatın ne kadar altında olduğu.") }),
     h('div', { class: 'row' }, h('button', { class: 'btn', text: uiText("Tüm ürünlerin sözlüğünü yenile"), onclick: () => { closeModal(); runItemSync(true); } }),
       h('span', { class: 'small muted', text: `${Object.values(state.store.items).filter(recipeBrowserGroup).length.toLocaleString(uiText("tr-TR"))}${uiText(" ürün ve malzeme kayıtlı")}${state.store.seedInfo ? ` · ${Object.keys(state.store.recipes).filter(id=>recipeBrowserGroup(item(id))).length}${uiText(" tarifli item (aion2hub, ")}${String(state.store.seedInfo.generatedAt || '').slice(0, 10)})` : ''}` })),
     h('div', { class: 'small muted', text: uiText("Local ve World fiyatları Questlog’dan alınır. Elle girilen Local fiyatlar önceliklidir.") })
   ), [h('button', { class: 'btn', text: uiText("Vazgeç"), onclick: closeModal }), h('button', { class: 'btn primary', text: uiText("Kaydet"), onclick: async () => {
-    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked, mascot: mascot.checked,
+    await patch({ settings: { locale: loc.value, priceSource: src.value, priceCacheMinutes: Math.max(1, Number(cache.value) || 10), autoRefresh: auto.checked, mascot: mascot.checked, oppNotify: opp.checked, oppMinPct: Math.min(1000, Math.max(1, Number(oppMin.value) || OPP_MIN_DEFAULT)),
       gearCraftSuccess: Math.min(100, Math.max(1, Number(gearRate.value) || GEAR_SUCCESS_DEFAULT)) } });
     setLanguage(language.value);
     if (typeof Mascot !== 'undefined') Mascot.apply();
@@ -1444,6 +1448,7 @@ async function autoRefresh() {
   document.querySelector('.profit-table-wrap')?.dispatchEvent(new Event('pricesupdated'));
   updatePriceStamp(); renderTree(); renderDetail(); refreshList();
   await showSuggestionPopup(profitState.rows);
+  try { checkOpportunities(); } catch (e) { console.warn('Opportunities:', e); }
   if (typeof Mascot !== 'undefined') Mascot.cheer();
 }
 
@@ -1537,6 +1542,8 @@ async function boot() {
   renderAll();
   if (typeof onPricesLoaded === 'function') onPricesLoaded();
   if (useQuest()) loadQuest().then(() => { if (state.store.settings.autoRefresh !== false) showSuggestionPopup(); });
+  // an opportunity notification opens its list
+  window.api.onNotifyClick?.(action => { closeModal(); ({ MustBuy: openMustBuy, MustCraft: openMustCraft, MustTrade: () => openTrades() })[action]?.(); });
   scheduleAutoRefresh();
   $('#regionSelect').addEventListener('change', onServerChange);
   $('#serverSelect').addEventListener('change', onServerChange);
@@ -1808,7 +1815,7 @@ async function openTrades(initialQuery=''){
         h('div',{class:'must-big-row'},h('span',{class:'sug-profit must-big '+(r.profit>0?'pos':r.profit<0?'neg':''),text:r.profit==null?'—':(r.profit>0?'+':'')+money(r.profit)}),
           h('span',{class:'sug-pct',text:r.percent==null?'':uiPercent(money(r.percent))})),
         figures,
-        (r.past||rmt)?h('div',{class:'must-notes'},r.past?h('div',{class:'small warn',text:'⚠ '+fill("World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).",{hours:r.past.hours})}):null,rmtChip(rmt)):null);
+        (r.past||rmt)?h('div',{class:'must-notes'},r.past?h('div',{class:'small warn',text:'⚠ '+fill("World'de şu an ilan yok. Fiyat son 7 günün en ucuz ilanlarının ortancası ({hours} saat).",{hours:r.past.hours})}):null,rmtChip(rmt)):null,true);
       card.dataset.trade=r.id;
       return card;
     }

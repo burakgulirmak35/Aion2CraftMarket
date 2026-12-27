@@ -16,7 +16,8 @@ contextBridge.exposeInMainWorld('api', {
   itemRange: (id, world) => ipcRenderer.invoke('price:itemRange', id, world),
   priceRanges: () => ipcRenderer.invoke('price:ranges'),
   priceHistory: (id, world, range) => ipcRenderer.invoke('price:history', id, world, range),
-  notify: (title, body) => ipcRenderer.invoke('notify:show', title, body),
+  notify: (title, body, action) => ipcRenderer.invoke('notify:show', title, body, action),
+  onNotifyClick: cb => { ipcRenderer.removeAllListeners('notify:click'); ipcRenderer.on('notify:click', (_e, action) => cb(action)); },
   setOverlay: (on, data) => ipcRenderer.invoke('overlay:set', on, data),
   setTrayLanguage: lang => ipcRenderer.invoke('tray:language', lang),
 

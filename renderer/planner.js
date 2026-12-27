@@ -210,7 +210,27 @@
     });
   }
 
-  const api = { odylePlan, TAX, priceStanding, trimOutliers, planShopping, depthEstimate, checkAlerts, alertPrice, entryValue, summarizeLedger, dayKey, weekStart, cleanHistory, cheapestHour };
+  // Estimated time to sell one item listed at the cheapest price, from 7 days of hourly points
+  // ({ t, low, listings }). The game publishes no sales, so every listing that disappears counts as gone
+  // (sold, cancelled or expired): each hourly drop in the listing count, and a rise of the cheapest price
+  // while the count did not grow (the cheapest one went). Hours / gone listings is the wait for the next buyer.
+  // Returns null without enough data (under 48 hours with a listing count).
+  const SELL_MIN_HOURS = 48;
+  function sellSpeed(points) {
+    const pts = (points || []).filter(p => Number.isFinite(p.t) && Number.isFinite(p.listings) && p.listings >= 0).sort((a, b) => a.t - b.t);
+    if (pts.length < SELL_MIN_HOURS) return null;
+    const hours = (pts[pts.length - 1].t - pts[0].t) / 3600000;
+    if (!(hours >= SELL_MIN_HOURS - 1)) return null;
+    let gone = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (b.listings < a.listings) gone += a.listings - b.listings;
+      else if (b.listings === a.listings && a.low > 0 && b.low > a.low * 1.001) gone += 1;
+    }
+    return { hours: Math.round(hours), gone, perDay: gone * 24 / hours, wait: gone > 0 ? hours / gone : null };
+  }
+
+  const api = { sellSpeed, odylePlan, TAX, priceStanding, trimOutliers, planShopping, depthEstimate, checkAlerts, alertPrice, entryValue, summarizeLedger, dayKey, weekStart, cleanHistory, cheapestHour };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Planner = api;
 })(typeof window !== 'undefined' ? window : globalThis);

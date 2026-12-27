@@ -42,6 +42,16 @@ app.on('browser-window-created',(_,win)=>{
       assert.equal(shown.length,2);
       assert.deepEqual(shown[0],['★','Ürün #511000001','Satış · World','10.000','16.000','+6.000','%60']);
       assert.equal(shown[1][0],'','300 on 4200 is under 20%, no star');
+      // every card ends with the estimated time to sell (offline here: not enough data)
+      assert.equal(await js("[...document.querySelectorAll('.must-craft-grid .must-card')].every(c=>c.lastElementChild.classList.contains('sell-time'))"),true,'time to sell at the bottom');
+      for(let i=0;i<40&&(await js("!!document.querySelector('.must-craft-grid .sell-time.pending')"));i++)await sleep(100);
+      assert.match(await js("document.querySelector('.must-craft-grid .sell-time').textContent"),/^⏱ Satış süresi: veri yetersiz/);
+      // opportunity notifications: starred MustCraft at or over the threshold; the first check only remembers
+      assert.deepEqual(JSON.parse(await js("JSON.stringify(opportunityRows(20).filter(r=>r.kind==='MustCraft').map(r=>r.id))")),['511000001']);
+      assert.equal(await js("opportunityRows(70).filter(r=>r.kind==='MustCraft').length"),0,'under the threshold');
+      assert.equal(await js("localStorage.removeItem('oppSeen:'+serverKey());checkOpportunities().length"),0,'first check is silent');
+      assert.equal(await js("!!localStorage.getItem('oppSeen:'+serverKey())"),true,'remembered');
+      assert.equal(await js("checkOpportunities().length"),0,'nothing new');
       assert.match(await js("document.querySelector('.must-buy .muted').textContent"),/^2 kârlı craft · 1 tanesi/);
       await js("[...document.querySelectorAll('.must-buy label')].find(l=>/Ekipman/.test(l.textContent)).querySelector('input').click();1");
       shown=JSON.parse(await rows());

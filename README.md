@@ -25,6 +25,8 @@
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
 - **Ay maskotu:** Uygulamanın ikonu olan ay sol üstte yaşar: açılıştan birkaç saniye sonra ve sonra 10–20 saniyede bir göz kırpar, yan bakar, kaş kaldırır, başını eğer ya da iç çeker. Boşta kalınca uyuklar, tıklayınca döner, fiyatlar yenilenince zıplar. Ayarlar'dan kapatılabilir. MustBuy, MustCraft ve MustTrade düğmelerinin kenarı parlar.
 - **Sistem tepsisi:** Pencerenin çarpısı uygulamayı kapatmaz, sağ alttaki tepsiye ay simgesi olarak indirir; fiyatlar ve oyun içi panel çalışmaya devam eder. Simgeye tıklayınca pencere geri gelir, sağ tıklayıp Çıkış deyince uygulama kapanır.
+- **Tahmini satış süresi:** MustBuy, MustCraft ve MustTrade kartlarının en altında mavi yazıyla (örneğin "⏱ Tahmini satış: ~3 saat"). Questlog son 7 günün her saati için o pazardaki ilan sayısını kaydeder; uygulama ilan sayısının her düşüşünü ve en ucuz fiyatın yükselmesini "bir ilan gitti" sayar ve kaç saatte bir ilan gittiğini hesaplar. En ucuz fiyattan koyduğun 1 adetin sıradaki alıcıya gideceği varsayılır. Oyun gerçekleşen satışları yayınlamadığı için iptal veya süresi dolan ilanlar da sayılır, yani gerçek süre biraz daha uzun olabilir. 48 saatten az veri varsa "veri yetersiz" yazar.
+- **Fırsat bildirimi:** Fiyatlar her yenilendiğinde (uygulama tepsideyken de) yeni yıldızlı bir MustBuy, MustCraft veya MustTrade çıktıysa Windows bildirimi gelir. Alt sınır Ayarlar'da (varsayılan %30): MustCraft ve MustTrade için kâr yüzdesi, MustBuy için haftalık fiyatın ne kadar altında olduğu. Bildirime tıklayınca ilgili liste açılır.
 - Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur. Local fiyatlar elle girilebilir, World fiyatları her zaman Questlog'dan gelir.
 
 | GearCraft | Guard listesi |
@@ -88,6 +90,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.16:** Kartların altında tahmini satış süresi; yeni yıldızlı fırsatlarda Windows bildirimi (alt sınır ayarlanabilir).
 - **0.13.15:** Çarpı uygulamayı kapatmak yerine sağ alttaki sistem tepsisine indirir; tepsideki aydan açılır, sağ tık Çıkış ile kapanır.
 - **0.13.14:** Fiyat grafiği penceresinde craft edilebilen itemler için "🌳 Nasıl craftlanır" düğmesi.
 - **0.13.13:** Al-Sat Fırsatları artık MustTrade kartları; maskot daha sık ve Windows animasyon ayarından bağımsız oynuyor; kısayollar ay ikonunu ayrı dosyadan alıyor.
