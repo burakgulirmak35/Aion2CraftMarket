@@ -376,7 +376,7 @@ const englishLabels = {
   "Yakınlaştır (Ctrl + tekerlek)": "Zoom in (Ctrl + wheel)",
   "%100 boyuta dön (Ctrl+0)": "Reset to 100% (Ctrl+0)",
   "Ağacı ekrana sığdır": "Fit tree to screen",
-  "Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.": "Possible RMT: only {count} listings at {ratio}× the expected price (~{expected}). Players rarely buy at this price; it may be listed for real-money trading.",
+  "Olası RMT: sadece {count} ilan var ve fiyat ortalamanın %{pct} üstünde (ortalama ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.": "Possible RMT: only {count} listings, {pct}% above the average price (~{expected}). Players rarely buy at this price; it may be listed for real-money trading.",
   "{name} al, çevir": "Buy {name}, morph",
   "→ Morph yap: doğrudan almaktan {diff} ucuz": "→ Morph: {diff} cheaper than buying",
   "Doğrudan al: {diff} daha ucuz": "Buy directly: {diff} cheaper",

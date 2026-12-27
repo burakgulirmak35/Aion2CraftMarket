@@ -21,7 +21,7 @@
 - **Odyle önerileri:** Odyle türlerinin fiyatı, morph ile neler yapıldığı ve malzemeyi almak yerine Odyle ile yapmanın kazancı.
 - **Seçtiklerim:** Kartlardaki yıldızla takibe alınan itemler; fiyat ucuzlayınca uyarı gelir. İstersen oyun açıkken ekranın sağ altında küçük bir kartta görünür (oyun Pencereli ya da Kenarlıksız pencere modunda olmalı; uygulama oyuna dokunmaz).
 - **Statlar:** Main Stats ekranındaki 6 ana statın ve 10 tanrı statının ne verdiği.
-- **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
+- **Olası RMT uyarısı:** Fiyatı 10.000.000 Kinah'ın üstünde olan, en fazla 2 ilanı bulunan ve o pazardaki haftalık ortalamasından en az %50 pahalı listelenen itemler işaretlenir ve önerilere, yıldızlara ve bildirimlere alınmaz.
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
 - **Ay maskotu:** Uygulamanın ikonu olan ay sol üstte yaşar: açılıştan birkaç saniye sonra ve sonra 10–20 saniyede bir göz kırpar, yan bakar, kaş kaldırır, başını eğer ya da iç çeker. Boşta kalınca uyuklar, tıklayınca döner, fiyatlar yenilenince zıplar. Ayarlar'dan kapatılabilir. MustBuy, MustCraft ve MustTrade düğmelerinin kenarı parlar.
 - **Sistem tepsisi:** Pencerenin çarpısı uygulamayı kapatmaz, sağ alttaki tepsiye ay simgesi olarak indirir; fiyatlar ve oyun içi panel çalışmaya devam eder. Simgeye tıklayınca pencere geri gelir, sağ tıklayıp Çıkış deyince uygulama kapanır.
@@ -90,6 +90,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.17:** Olası RMT uyarısı sadece 10M üstü ve haftalık ortalamadan en az %50 pahalı itemlerde.
 - **0.13.16:** Kartların altında tahmini satış süresi; yeni yıldızlı fırsatlarda Windows bildirimi (alt sınır ayarlanabilir).
 - **0.13.15:** Çarpı uygulamayı kapatmak yerine sağ alttaki sistem tepsisine indirir; tepsideki aydan açılır, sağ tık Çıkış ile kapanır.
 - **0.13.14:** Fiyat grafiği penceresinde craft edilebilen itemler için "🌳 Nasıl craftlanır" düğmesi.

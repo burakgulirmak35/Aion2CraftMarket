@@ -68,10 +68,11 @@ app.on('browser-window-created',(_,win)=>{
       text=await hint();
       assert.match(text,/Missing prices/); assert.match(text,/no price/);
 
-      // possible RMT: 1 listing at 10x the 7 day median; many listings are fine
-      const rmt=await js("JSON.stringify([rmtRisk('1',{price:1000000,listings:1,median7d:100000},'server'), rmtRisk('1',{price:1000000,listings:8,median7d:100000},'server'), rmtRisk('1',{worldPrice:900000,worldListings:2,price:200000},'world')])");
-      const [a,b,w]=JSON.parse(rmt);
-      assert.equal(Math.round(a.ratio),10); assert.equal(b,null); assert.equal(w.where,'world');
+      // possible RMT: over 10M, at most 2 listings, at least 50% above the 7 day median
+      const rmt=await js("JSON.stringify([rmtRisk('1',{price:15000000,listings:1,median7d:10000000},'server'), rmtRisk('1',{price:15000000,listings:8,median7d:10000000},'server'), rmtRisk('1',{worldPrice:30000000,worldListings:2,price:12000000},'world'), rmtRisk('1',{price:9000000,listings:1,median7d:1000000},'server'), rmtRisk('1',{price:14000000,listings:1,median7d:10000000},'server')])");
+      const [a,b,w,cheap,near]=JSON.parse(rmt);
+      assert.equal(a.ratio,1.5); assert.equal(b,null,'many listings are fine'); assert.equal(w.where,'world');
+      assert.equal(cheap,null,'under 10M is never flagged'); assert.equal(near,null,'40% above the average is not enough');
       console.log('morph + RMT smoke passed');
       app.exit(0);
     }catch(error){console.error(error);app.exit(1)}

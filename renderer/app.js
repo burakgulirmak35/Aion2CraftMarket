@@ -451,22 +451,25 @@ function morphHint(id) {
 // Very few listings at a price far above what the item should cost: often listed for real-money trading,
 // not for players. The expected price is the lowest of the 7 day median, the other market, the last 24 hours
 // and the crafting cost.
-const RMT_MAX_LISTINGS = 2, RMT_RATIO = 3;
+// Possible RMT: only items listed above 10,000,000 Kinah, with at most 2 listings, at least 50% above their
+// average (the 7 day median on that market; without one, the cheapest other reference).
+const RMT_MAX_LISTINGS = 2, RMT_RATIO = 1.5, RMT_MIN_PRICE = 10000000;
 function rmtRisk(id, m, where, engine) {
   if (!m) return null;
   const world = where === 'world';
   if (world ? manualWorldPrice(id) != null : manualPrice(id) != null) return null;
   const price = world ? m.worldPrice : m.price, count = world ? m.worldListings : m.listings;
-  if (!(price > 0) || count == null || count > RMT_MAX_LISTINGS) return null;
-  const refs = [world ? m.worldMedian7d : m.median7d, world ? m.price : m.worldPrice, world ? null : range24h(id)?.low,
+  if (!(price > RMT_MIN_PRICE) || count == null || count > RMT_MAX_LISTINGS) return null;
+  const average = world ? m.worldMedian7d : m.median7d;
+  const refs = average > 0 ? [average] : [world ? m.price : m.worldPrice, world ? null : range24h(id)?.low,
     engine ? engine.itemCost(id).craft : null].filter(v => v > 0 && v < price);
   if (!refs.length) return null;
   const expected = Math.min(...refs);
   return price >= expected * RMT_RATIO ? { price, expected, count, ratio: price / expected, where } : null;
 }
 function rmtTitle(r) {
-  return fill("Olası RMT: sadece {count} ilan var ve fiyat beklenenin {ratio} katı (beklenen ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.",
-    { count: r.count, ratio: r.ratio.toFixed(1), expected: fmt(r.expected) });
+  return fill("Olası RMT: sadece {count} ilan var ve fiyat ortalamanın %{pct} üstünde (ortalama ~{expected}). Bu fiyattan alıcı bulmak zor, gerçek para satışı için listelenmiş olabilir.",
+    { count: r.count, pct: Math.round((r.ratio - 1) * 100), expected: fmt(r.expected) });
 }
 function rmtChip(r) { return r ? h('span', { class: 'rmt-chip', title: rmtTitle(r), text: '⚠ ' + uiText("Olası RMT") }) : null; }
 
