@@ -1,5 +1,5 @@
 // Aion2 Craft Market - Electron main process
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -318,6 +318,36 @@ ipcMain.handle('overlay:set', (_e, on, data) => {
   return overlayOn;
 });
 
+// ---------- System tray ----------
+// The window's X hides the app to the tray (bottom right); the tray icon reopens it, and its menu quits.
+let tray = null, quitting = false, trayLang = 'tr';
+const TRAY_TEXT = {
+  tr: { open: 'Aç', quit: 'Çıkış', hint: 'Uygulama sağ altta çalışmaya devam ediyor. Açmak için simgeye tıkla, kapatmak için sağ tıklayıp Çıkış de.' },
+  en: { open: 'Open', quit: 'Quit', hint: 'The app keeps running at the bottom right. Click the icon to open it, right-click it and choose Quit to close it.' }
+};
+function showMain() {
+  if (!mainWin || mainWin.isDestroyed()) { createWindow(); return; }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+}
+function buildTrayMenu() {
+  const t = TRAY_TEXT[trayLang];
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: t.open, click: showMain },
+    { type: 'separator' },
+    { label: t.quit, click: () => { quitting = true; app.quit(); } }
+  ]));
+}
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.ico')));
+  tray.setToolTip('Aion2 Craft Market');
+  tray.on('click', showMain);
+  buildTrayMenu();
+}
+app.on('before-quit', () => { quitting = true; });
+ipcMain.handle('tray:language', (_e, lang) => { trayLang = lang === 'en' ? 'en' : 'tr'; if (tray) buildTrayMenu(); });
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1000, minHeight: 600,
@@ -334,6 +364,17 @@ function createWindow() {
   mainWin = win;
   win.on('focus', syncOverlay);
   for (const ev of ['blur', 'minimize', 'restore', 'hide', 'show']) win.on(ev, syncOverlay);
+  win.on('close', event => {
+    if (quitting || !tray) return;
+    event.preventDefault();
+    win.hide();
+    // explain it once, the first time the window goes to the tray
+    if (!store.trayHintShown) {
+      store.trayHintShown = true;
+      saveStore();
+      tray.displayBalloon({ iconType: 'info', title: 'Aion2 Craft Market', content: TRAY_TEXT[trayLang].hint });
+    }
+  });
   win.on('closed', () => { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); });
 }
 
@@ -344,6 +385,9 @@ else app.whenReady().then(() => {
   saveStore();
   registerIpc();
   createWindow();
+  createTray();
+  // starting the app again while it sits in the tray brings the window back
+  app.on('second-instance', showMain);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -24,6 +24,7 @@
 - **Olası RMT uyarısı:** Çok az ilanı olup beklenen fiyatın 3 katına listelenen itemler işaretlenir ve önerilere alınmaz.
 - **Craft hedefi:** Bir itemi hedef yapınca gereken malzemeler ve toplam maliyet takip edilir.
 - **Ay maskotu:** Uygulamanın ikonu olan ay sol üstte yaşar: açılıştan birkaç saniye sonra ve sonra 10–20 saniyede bir göz kırpar, yan bakar, kaş kaldırır, başını eğer ya da iç çeker. Boşta kalınca uyuklar, tıklayınca döner, fiyatlar yenilenince zıplar. Ayarlar'dan kapatılabilir. MustBuy, MustCraft ve MustTrade düğmelerinin kenarı parlar.
+- **Sistem tepsisi:** Pencerenin çarpısı uygulamayı kapatmaz, sağ alttaki tepsiye ay simgesi olarak indirir; fiyatlar ve oyun içi panel çalışmaya devam eder. Simgeye tıklayınca pencere geri gelir, sağ tıklayıp Çıkış deyince uygulama kapanır.
 - Arayüz Türkçe ve İngilizce. Fiyatlar her server için ayrı tutulur. Local fiyatlar elle girilebilir, World fiyatları her zaman Questlog'dan gelir.
 
 | GearCraft | Guard listesi |
@@ -87,6 +88,7 @@ Uygulama dosya boyutunu ve SHA-256 özetini doğrular. Doğrulama geçerse sessi
 
 ## Son sürümler
 
+- **0.13.15:** Çarpı uygulamayı kapatmak yerine sağ alttaki sistem tepsisine indirir; tepsideki aydan açılır, sağ tık Çıkış ile kapanır.
 - **0.13.14:** Fiyat grafiği penceresinde craft edilebilen itemler için "🌳 Nasıl craftlanır" düğmesi.
 - **0.13.13:** Al-Sat Fırsatları artık MustTrade kartları; maskot daha sık ve Windows animasyon ayarından bağımsız oynuyor; kısayollar ay ikonunu ayrı dosyadan alıyor.
 - **0.13.12:** Üst çubukta ay maskotu: ara sıra göz kırpar, yan bakar, kaş kaldırır, boşta uyuklar.

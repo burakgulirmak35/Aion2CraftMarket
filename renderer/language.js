@@ -587,6 +587,7 @@ const englishLabels = {
 };
 
 let uiLanguage=localStorage.getItem('uiLanguage')==='en'?'en':'tr';
+window.api?.setTrayLanguage?.(uiLanguage);
 function uiText(original){
   return uiLanguage==='en' && Object.hasOwn(englishLabels,original) ? englishLabels[original] : original;
 }
@@ -620,6 +621,7 @@ function setLanguage(next){
   if(!['tr','en'].includes(next)||next===uiLanguage)return;
   localStorage.setItem('uiLanguage',next);
   uiLanguage=next;
+  window.api?.setTrayLanguage?.(next);
   applyLanguage();
   refreshLabels();
   $('#toast').classList.remove('show');
