@@ -5,6 +5,11 @@
 !/package.json
 !/package-lock.json
 !/main.js
+!/storage/
+/storage/*
+!/storage/store.js
+!/storage/seed.js
+!/storage/transfer.js
 !/updater.js
 !/market.js
 !/preload.js

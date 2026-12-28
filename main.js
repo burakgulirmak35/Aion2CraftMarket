@@ -1,13 +1,14 @@
 // Aion2 Craft Market - Electron main process
 const { app, BrowserWindow, ipcMain, dialog, shell, Notification, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
-const fs = require('fs');
+const storage = require('./storage/store');
+const { applySeed } = require('./storage/seed');
+const { exportData, importData } = require('./storage/transfer');
 
 const UA = 'Aion2CraftMarket/0.1 (desktop app)';
 const OFFICIAL_SEARCH = 'https://api-goats.plaync.com/aion2/v2.0/dict/search/item';
 const OFFICIAL_SERVERS = 'https://aion2.plaync.com/en-us/api/gameinfo/servers';
 const OFFICIAL_CATEGORIES = ['Usable_001','Misc_001','Equip_Weapon','Equip_Armor','Equip_Accessory','Usable_Skin','Housing'];
-const SETTINGS_VERSION = 5;
 
 // Fallback if the official server list cannot be reached.
 const FALLBACK_SERVERS = [
@@ -18,80 +19,9 @@ const FALLBACK_SERVERS = [
 ].map(([serverId, serverName, raceId]) => ({ serverId, serverName, raceId }));
 
 // ---------- local store ----------
-const DEFAULT_STORE = {
-  version: 1,
-  settings: {
-    locale: 'en-US',
-    region: 'EU',
-    serverId: 1316, // EU Bakarma (Elyos)
-    priceSource: 'questlog',
-    priceCacheMinutes: 10,
-    autoRefresh: true, // refresh prices every 5 minutes and show suggestions
-
-    salesTaxPct: 10,
-    worldTaxPct: 20
-  },
-  items: {},        // id -> { id, name, image, grade, category, tradable }
-  recipes: {},      // itemId -> [ { id, type, name, outputQty, fee, ingredients:[{itemId, qty}] } ]
-  sources: {},      // itemId -> [ "Drop: ...", "NPC: ..." ]
-  manualPrices: {}, // serverKey -> { itemId: price }
-  manualWorldPrices: {}, // serverKey -> { itemId: World Market price }
-  favorites: []
-};
-
-function storePath() { return path.join(app.getPath('userData'), 'aion2-data.json'); }
-
-function loadStore() {
-  let st;
-  try {
-    const raw = JSON.parse(fs.readFileSync(storePath(), 'utf8'));
-    st = { ...DEFAULT_STORE, ...raw, settings: { ...DEFAULT_STORE.settings, ...(raw.settings || {}) } };
-  } catch {
-    st = JSON.parse(JSON.stringify(DEFAULT_STORE));
-  }
-  if ((st.settingsVersion || 1) < 2) {
-    // v0.1 used NA server ids for every region; move to EU Bakarma (Elyos)
-    st.settings.region = 'EU'; st.settings.serverId = 1316;
-  }
-  if ((st.settingsVersion || 1) < 3 && Number(st.settings.salesTaxPct) === 15) {
-    // server market tax is 10% (World Market 20%)
-    st.settings.salesTaxPct = 10;
-  }
-  if (st.settings.priceSource !== 'manual') st.settings.priceSource = 'questlog';
-  if ((st.settingsVersion || 1) < 5 && st.settings.exchangeCacheMinutes)
-    st.settings.priceCacheMinutes = st.settings.exchangeCacheMinutes;
-  st.settingsVersion = SETTINGS_VERSION;
-  return st;
-}
-
-// Bundled recipe/source data (generated from aion2hub.com pages of the Global client).
-function applySeed(st) {
-  let seed;
-  try { seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'seed.json'), 'utf8')); }
-  catch { return false; }
-  if (st.seedVersion === seed.version) return false;
-  for (const [id, it] of Object.entries(seed.items || {})) {
-    const cur = st.items[id] || {};
-    st.items[id] = { id: Number(id), ...it, ...cur, name: cur.name || it.name, grade: cur.grade || it.grade };
-  }
-  for (const [id, list] of Object.entries(seed.recipes || {})) {
-    const mine = (st.recipes[id] || []).filter(r => r.origin !== 'aion2hub');
-    st.recipes[id] = [...list.map(r => ({ ...r, origin: 'aion2hub' })), ...mine];
-  }
-  for (const [id, list] of Object.entries(seed.sources || {})) {
-    const mine = (st.sources[id] || []).filter(x => x.origin !== 'aion2hub');
-    st.sources[id] = [...list.map(x => ({ ...x, origin: 'aion2hub' })), ...mine];
-  }
-  st.seedVersion = seed.version;
-  st.seedInfo = { version: seed.version, generatedAt: seed.generatedAt, source: seed.source, recipeItems: Object.keys(seed.recipes || {}).length };
-  return true;
-}
-
 let store;
 function saveStore() {
-  const tmp = storePath() + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, storePath());
+  storage.saveStore(app.getPath('userData'), store);
 }
 
 // ---------- http ----------
@@ -207,12 +137,7 @@ function registerIpc() {
     return store;
   });
   ipcMain.handle('store:patch', (_e, patch) => {
-    // patch: { settings?, items?, recipes?, sources?, manualPrices?, favorites? } - shallow merge per top-level key
-    for (const [k, v] of Object.entries(patch || {})) {
-      if (k === 'settings') store.settings = { ...store.settings, ...v };
-      else store[k] = v;
-    }
-
+    storage.patchStore(store, patch);
     saveStore();
     return store;
   });
@@ -258,17 +183,13 @@ function registerIpc() {
   ipcMain.handle('data:export', async () => {
     const r = await dialog.showSaveDialog({ defaultPath: 'aion2-tarifler.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (r.canceled || !r.filePath) return false;
-    const { items, recipes, sources } = store;
-    fs.writeFileSync(r.filePath, JSON.stringify({ format: 'aion2-craft-market', version: 1, items, recipes, sources }, null, 2));
+    exportData(store, r.filePath);
     return r.filePath;
   });
   ipcMain.handle('data:import', async () => {
     const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
-    const d = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
-    store.items = { ...store.items, ...(d.items || {}) };
-    store.recipes = { ...store.recipes, ...(d.recipes || {}) };
-    store.sources = { ...store.sources, ...(d.sources || {}) };
+    importData(store, r.filePaths[0]);
     saveStore();
     return store;
   });
@@ -381,8 +302,8 @@ function createWindow() {
 
 if (app.isPackaged && !app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
-  store = loadStore();
-  applySeed(store);
+  store = storage.loadStore(app.getPath('userData'));
+  applySeed(store, path.join(__dirname, 'data', 'seed.json'));
   saveStore();
   registerIpc();
   createWindow();
