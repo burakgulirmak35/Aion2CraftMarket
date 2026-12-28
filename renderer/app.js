@@ -91,8 +91,6 @@ function iconEl(it, cls = '') {
   }
   return img;
 }
-function serverKey() { const s = state.store.settings; return `${s.region}-${s.serverId}`; }
-function useQuest() { return state.store.settings.priceSource === 'questlog'; }
 
 function savedMarket() {
   return useQuest() ? state.store.questPrices?.[serverKey()] : null;
@@ -112,26 +110,8 @@ async function loadQuest(){
 }
 function recipesOf(id) { return state.store.recipes[String(id)] || []; }
 function sourcesOf(id) { return state.store.sources[String(id)] || []; }
-function manualPrice(id) {
-  const m = state.store.manualPrices[serverKey()] || {};
-  const v = m[String(id)];
-  return v == null || v === '' ? null : Number(v);
-}
-function marketPrice(id) {
-  const r = state.market.get(String(id));
-  return r && r.ok && r.price != null ? r.price : null;
-}
-
-function serverPrice(id) {
-  const m = manualPrice(id);
-  if (m != null) return m;
-  return useQuest() ? marketPrice(id) : null;
-}
-// Lowest and highest Local price of the last 24 hours (hourly cheapest listing, Aion2.exchange).
-function range24h(id) {
-  if (!useQuest()) return null;
-  return state.store.priceRanges?.[serverKey()]?.ranges?.[String(id)] || null;
-}
+const pricing = createPricing(state, CostEngine);
+const { serverKey, useQuest, manualPrice, marketPrice, serverPrice, range24h, listingsOf, manualWorldPrice, marketWorldPrice, worldPrice, priceOf, buyWhere, bestSell } = pricing;
 function rangeTitle() {
   const saved = state.store.priceRanges?.[serverKey()];
   return uiText("Son 24 saatte saatlik en ucuz Local ilan fiyatının en düşüğü ve en yükseği (Aion2.exchange). Oyun tamamlanan satışları yayınlamıyor.")
@@ -140,38 +120,6 @@ function rangeTitle() {
 function rangeText(id) {
   const r = range24h(id);
   return r ? `${fmt(r.low)} – ${fmt(r.high)}` : '—';
-}
-function listingsOf(id) {
-  const mk = state.market.get(String(id));
-  return mk && mk.ok && mk.listings != null ? mk.listings : null;
-}
-
-// World prices always come from Questlog; prices typed in by hand in older versions are ignored.
-function manualWorldPrice() { return null; }
-function marketWorldPrice(id) {
-  const r = state.market.get(String(id));
-  return r && r.ok && r.worldPrice != null ? r.worldPrice : null;
-}
-function worldPrice(id) {
-  const m = manualWorldPrice(id);
-  if (m != null) return m;
-  return useQuest() ? marketWorldPrice(id) : null;
-}
-// Buying: cheapest of server and World Market
-function priceOf(id) {
-  const a = serverPrice(id), b = worldPrice(id);
-  if (a == null) return b;
-  return b == null ? a : Math.min(a, b);
-}
-function buyWhere(id) {
-  const a = serverPrice(id), b = worldPrice(id);
-  if (a == null && b == null) return null;
-  if (a == null) return 'world';
-  if (b == null) return 'server';
-  return b < a ? 'world' : 'server';
-}
-function bestSell(id) {
-  return CostEngine.saleOptions(serverPrice(id), worldPrice(id)).best;
 }
 async function patch(p) { state.store = await window.api.patchStore(p); }
 
@@ -371,42 +319,16 @@ state.morphs = new Map(); // output id -> [route]
 state.collapsed = new Set(); // tree paths of morphable items the user closed
 async function loadMorphs() {
   const routes = await window.api.morphRoutes().catch(() => []);
-  state.morphs = new Map();
-  for (const r of routes || []) {
-    const route = { output: String(r.output), input: String(r.input), inputQty: Math.max(1, Number(r.inputQty) || 1),
-      outputQty: Math.max(1, Number(r.outputQty) || 1), level: r.level || null, bound: !!r.bound };
-    if (!state.morphs.has(route.output)) state.morphs.set(route.output, []);
-    state.morphs.get(route.output).push(route);
-  }
+  state.morphs = indexMorphs(routes);
 }
 function morphInputIds() { return new Set([...state.morphs.values()].flat().map(r => r.input)); }
 // Store recipes plus morph routes, for the cost engine only (morphs are not editable recipes).
 // Equipment crafts can fail and lose every material. The setting is the success rate in percent;
 // the default (20%) means 4 failures and success on the 5th try, so one item costs 5 attempts.
-const GEAR_SUCCESS_DEFAULT = 20;
-function gearSuccessRate() {
-  const v = Number(state.store.settings.gearCraftSuccess);
-  return v > 0 && v <= 100 ? v : GEAR_SUCCESS_DEFAULT;
-}
-function gearAttempts() { return 100 / gearSuccessRate(); }
-function withAttempts(recipes) {
-  const k = gearAttempts();
-  if (k === 1) return recipes;
-  const all = {};
-  for (const [id, list] of Object.entries(recipes)) {
-    const gear = /^\d{9}$/.test(id) && equipmentGroup(item(id));
-    all[id] = gear ? list.map(r => r.type === 'craft' ? { ...r, attempts: k } : r) : list;
-  }
-  return all;
-}
+function gearSuccessRate() { return recipeSuccessRate(state.store.settings); }
+function gearAttempts() { return recipeAttempts(state.store.settings); }
 function engineRecipes() {
-  if (!state.morphs.size) return withAttempts(state.store.recipes);
-  const all = withAttempts(state.store.recipes);
-  for (const [id, routes] of state.morphs) {
-    all[id] = [...(all[id] || []), ...routes.map(r => ({ id: 'morph:' + r.input, type: 'convert', name: 'Substance Morph', morph: true,
-      outputQty: r.outputQty, bound: !!r.bound, fee: 0, ingredients: [{ itemId: r.input, qty: r.inputQty }] }))];
-  }
-  return all;
+  return buildEngineRecipes(state.store.recipes, state.morphs, gearAttempts(), id => equipmentGroup(item(id)));
 }
 // Methods drawn in the crafting tree: saved recipes plus morph routes (read-only).
 function treeRecipes(id) {
@@ -1075,60 +997,9 @@ async function openGatheringPanel() {
     [h('button', { class: 'btn', text: uiText('Kapat'), onclick: closeModal })]);
 }
 
-function npcPrice(id) {
-  const fees = recipesOf(id).filter(r => r.type === 'npc' && !(r.ingredients || []).length).map(r => Number(r.fee)).filter(n => n > 0);
-  return fees.length ? Math.min(...fees) : null;
-}
-// price used when buying a material: manual > market > NPC merchant > (optional) gathered for free
-function profitPriceOf(id) {
-  const p = priceOf(id);
-  if (p != null) return p;
-  if (state.store.settings.gatherFree && isGatherable(id)) return 0;
-  return null;
-}
-function buyPrice(id) {
-  const p = profitPriceOf(id), n = npcPrice(id);
-  if (p == null) return n;
-  return n == null ? p : Math.min(p, n);
-}
-function buySource(id) {
-  const p = profitPriceOf(id), n = npcPrice(id);
-  if (n != null && (p == null || n <= p)) return 'npc';
-  if (p == null) return null;
-  return priceOf(id) == null ? 'gather' : buyWhere(id);
-}
-function computeProfitRows() {
-  const engine = CostEngine.createEngine({ recipes: engineRecipes(), priceOf: profitPriceOf });
-  const rows = [];
-  // Every craftable item: consumables, materials and gear.
-  for (const id of Object.keys(state.store.recipes)) {
-    const crafts = recipesOf(id).filter(r => r.type !== 'npc' && (r.ingredients || []).length);
-    if (!crafts.length) continue;
-    const sp = serverPrice(id), wp = worldPrice(id);
-    const { best: bs, sNet, wNet, localExcluded } = CostEngine.saleOptions(sp,wp);
-    const sell = bs ? bs.price : null;
-    const mk = state.market.get(String(id));
-    for (const r of crafts) {
-      const out = Math.max(1, Number(r.outputQty) || 1);
-      let buyCost = Number(r.fee) || 0; const missing = []; const from = { server: 0, world: 0, npc: 0, gather: 0 };
-      for (const g of r.ingredients || []) {
-        const p = buyPrice(g.itemId);
-        if (p == null) missing.push(g.itemId); else { buyCost += p * (Number(g.qty) || 0); const w = buySource(g.itemId); if (w) from[w]++; }
-      }
-      const rc = engine.recipeCost(r);
-      const net = bs ? bs.net : null;
-      const unitBuy = missing.length ? null : buyCost / out;
-      const unitBest = rc.perUnit;
-
-      rows.push({ id, recipe: r, sell, sellWhere: bs ? bs.where : null, from, rmt: bs ? rmtRisk(id, mk, bs.where, engine) : null,
-        sPrice: sp, sNet, wPrice: wp, wNet, localExcluded, wManual: manualWorldPrice(id) != null, listings: bs?.where==='world' ? (mk?.worldListings ?? null) : listingsOf(id), net,
-        unitBuy, missing, unitBest,
-        profit: net != null && unitBuy != null ? net - unitBuy : null,
-        profitBest: net != null && unitBest != null ? net - unitBest : null });
-    }
-  }
-  return rows;
-}
+const { npcPrice, profitPriceOf, buyPrice, buySource, computeProfitRows } = createProfitCalculator({
+  state, pricing, recipesOf, isGatherable, engineRecipes, rmtRisk, costEngine: CostEngine
+});
 
 function fromText(from) {
   return Object.entries(from || {}).filter(([, n]) => n).map(([k, n]) => `${WHERE_TR[k]} ${n}`).join(' · ') || '—';
